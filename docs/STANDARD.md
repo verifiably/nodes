@@ -220,8 +220,8 @@ preserved verbatim). Top-level fields:
   literally or as a `\U` escape); writers refuse a node whose frontmatter would hold
   one. Writers keep the frontmatter's last value whole: the closing `---` reuses the
   emitter's final line break and nothing else is stripped, and a last string ending in
-  a line break is written quoted, never as a `|` or `|+` block scalar, whose final line
-  break the closing rule would take. The frontmatter is a mapping. `id`, `uid`, `kind`,
+  LF (U+000A) is written quoted, never as a `|` or `|+` block scalar, so the closing
+  rule cannot take a line break that belongs to the value. The frontmatter is a mapping. `id`, `uid`, `kind`,
   `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
   `null` is malformed — of strings, mappings, strings respectively. `facets` is absent
   or a mapping of mappings. Every mapping key, at any depth, is a string; a cyclic
@@ -585,7 +585,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   with no space after a block-scalar header, a double-quoted continuation line opening
   with a tab, anchor names with `.` or `:`, local tags, duplicate keys, merge keys,
   YAML 1.1 scalars (`yes`, `010`, timestamps), and a `|` block scalar ending the
-  frontmatter (Python drops its final newline; writers quote a last string ending in a line break). The TypeScript writer also emits
+  frontmatter (Python drops its final newline; writers quote a last string ending in LF). The TypeScript writer also emits
   space-only lines in a way neither reader recovers. A corpus meant for both languages
   avoids them.
 
@@ -641,5 +641,5 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   YAML, which reached into the last value: a final U+00A0, U+3000, U+2009 or U+FEFF
   read back without it, and the TypeScript writer's `|` and `|+` block scalars lost
   their final line breaks. Writers now strip nothing but the line break the closing
-  rule reuses, and TypeScript writes a last string ending in a line break
-  double-quoted (§4.2). Adds the `frontmatter.last-value` fixtures (§11.2).
+  rule reuses, and TypeScript writes a last string ending in LF double-quoted
+  (§4.2). Adds the `frontmatter.last-value` fixtures (§11.2).
