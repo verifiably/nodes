@@ -219,8 +219,9 @@ preserved verbatim). Top-level fields:
   alone, or escaped as a pair such as `"\uD83D\uDE00"` (a non-BMP character is written
   literally or as a `\U` escape); writers refuse a node whose frontmatter would hold
   one. Writers keep the frontmatter's last value whole: the closing `---` reuses the
-  emitter's final line break and nothing else is stripped, and no block scalar ends
-  the frontmatter. The frontmatter is a mapping. `id`, `uid`, `kind`,
+  emitter's final line break and nothing else is stripped, and a last string ending in
+  a line break is written quoted, never as a `|` or `|+` block scalar, whose final line
+  break the closing rule would take. The frontmatter is a mapping. `id`, `uid`, `kind`,
   `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
   `null` is malformed — of strings, mappings, strings respectively. `facets` is absent
   or a mapping of mappings. Every mapping key, at any depth, is a string; a cyclic
@@ -584,7 +585,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   with no space after a block-scalar header, a double-quoted continuation line opening
   with a tab, anchor names with `.` or `:`, local tags, duplicate keys, merge keys,
   YAML 1.1 scalars (`yes`, `010`, timestamps), and a `|` block scalar ending the
-  frontmatter (Python drops its final newline; writers never emit one there). The TypeScript writer also emits
+  frontmatter (Python drops its final newline; writers quote a last string ending in a line break). The TypeScript writer also emits
   space-only lines in a way neither reader recovers. A corpus meant for both languages
   avoids them.
 
