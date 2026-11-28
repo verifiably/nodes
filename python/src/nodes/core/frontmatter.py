@@ -229,5 +229,7 @@ def node_to_markdown(node: Node) -> str:
     if node.deprecated_ids:
         fm["deprecated_ids"] = node.deprecated_ids
     _refuse_surrogates(fm)
-    yaml_text = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).rstrip()
-    return f"---\n{yaml_text}\n---\n{node.body}"
+    # safe_dump ends the mapping with one newline, which the closing rule reuses; any
+    # wider strip would reach into the last value (a trailing U+00A0 or U+3000).
+    yaml_text = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
+    return f"---\n{yaml_text}---\n{node.body}"

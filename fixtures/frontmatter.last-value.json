@@ -1,0 +1,19 @@
+{
+  "values": [
+    "trail\u00a0",
+    "trail\u3000",
+    "trail\u2009",
+    "trail\ufeff",
+    "\u00a0",
+    " ",
+    "a ",
+    "a\n",
+    "a\n\n",
+    "a\n\n\n",
+    "a\n \n\n",
+    "a\n\u3000\n",
+    "x\n\u00a0",
+    "\n",
+    " \n"
+  ]
+}

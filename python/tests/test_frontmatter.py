@@ -160,3 +160,47 @@ def test_writing_a_surrogate_is_a_validation_error(node):
     with pytest.raises(ValidationError):
         node_to_markdown(node)
 
+
+
+FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
+LAST_VALUES = json.loads((FIXTURES / "frontmatter.last-value.json").read_text(encoding="utf-8"))["values"]
+
+
+def _last_value_nodes(value: str) -> list[tuple[str, Node]]:
+    # The facet ends the frontmatter of the first node; the title ends the second's.
+    return [
+        ("facet", Node(id="k:a", uid="u", kind="k", title="T", facets={"f": {"x": value}})),
+        ("title", Node(id="k:a", uid="u", kind="k", title=f"T{value}")),
+    ]
+
+
+def _last_value(node: Node, position: str) -> str:
+    return node.facets["f"]["x"] if position == "facet" else node.title
+
+
+def _emission() -> list[dict[str, str]]:
+    return [
+        {"position": position, "value": _last_value(node, position), "document": node_to_markdown(node)}
+        for value in LAST_VALUES
+        for position, node in _last_value_nodes(value)
+    ]
+
+
+# LS and PS round-trip within one language only: the two parsers read them differently (§13).
+@pytest.mark.parametrize("value", [*LAST_VALUES, "t ", "t "])
+def test_the_value_ending_the_frontmatter_round_trips(value):
+    for position, node in _last_value_nodes(value):
+        assert _last_value(node_from_markdown(node_to_markdown(node)), position) == _last_value(node, position)
+
+
+def test_the_committed_last_value_py_emission_is_current():
+    # Regenerate-and-diff currency guard: on drift, rewrite the fixture from _emission().
+    committed = json.loads((FIXTURES / "frontmatter.last-value.py-emit.json").read_text(encoding="utf-8"))
+    assert committed == _emission()
+
+
+def test_python_reads_the_last_values_typescript_wrote():
+    emitted = json.loads((FIXTURES / "frontmatter.last-value.ts-emit.json").read_text(encoding="utf-8"))
+    assert [(e["position"], e["value"]) for e in emitted] == [(e["position"], e["value"]) for e in _emission()]
+    for entry in emitted:
+        assert _last_value(node_from_markdown(entry["document"]), entry["position"]) == entry["value"]

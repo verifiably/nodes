@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 3.0 of the portable `nodes`
+Type: standard; document types 1. This is version 3.1 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -218,7 +218,10 @@ preserved verbatim). Top-level fields:
   frontmatter string, key or value, holds a surrogate code point, whether raw, escaped
   alone, or escaped as a pair such as `"\uD83D\uDE00"` (a non-BMP character is written
   literally or as a `\U` escape); writers refuse a node whose frontmatter would hold
-  one. The frontmatter is a mapping. `id`, `uid`, `kind`,
+  one. Writers keep the frontmatter's last value whole: the closing `---` reuses the
+  emitter's final line break and nothing else is stripped, and a last string ending in
+  LF (U+000A) is written quoted, never as a `|` or `|+` block scalar, so the closing
+  rule cannot take a line break that belongs to the value. The frontmatter is a mapping. `id`, `uid`, `kind`,
   `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
   `null` is malformed — of strings, mappings, strings respectively. `facets` is absent
   or a mapping of mappings. Every mapping key, at any depth, is a string; a cyclic
@@ -552,6 +555,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 | `uid.oracle.json` | non-empty opaque uid acceptance (round-trip) and empty-uid rejection |
 | `damaged-corpus/`, `damaged.oracle.json` | collecting-mode findings, accepted members and strict's refusal over one committed damaged tree (parse, placement, uid and id collisions, and a dangling ref into an excluded member), plus single-fault subsets pinning each strict error |
 | `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept |
+| `frontmatter.last-value.json`, `frontmatter.last-value.py-emit.json`, `frontmatter.last-value.ts-emit.json` | the value ending the frontmatter (trailing Unicode whitespace, trailing line breaks), as the last facet value and as a title-last node's title: each language re-emits (regenerate-and-diff), reads its own output back and parses the other's |
 | `search.tokenizer.json` | tokenizer freeze |
 | `search-corpus/`, `search.oracle.json` | BM25F ranked ids + 6-dp scores |
 | `similarity-corpus/`, `similarity.vectors.json`, `similarity.oracle.json` | similarity ranking over frozen vectors (model embeddings are not portable) |
@@ -581,7 +585,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   with no space after a block-scalar header, a double-quoted continuation line opening
   with a tab, anchor names with `.` or `:`, local tags, duplicate keys, merge keys,
   YAML 1.1 scalars (`yes`, `010`, timestamps), and a `|` block scalar ending the
-  frontmatter (Python drops its final newline). The TypeScript writer also emits
+  frontmatter (Python drops its final newline; writers quote a last string ending in LF). The TypeScript writer also emits
   space-only lines in a way neither reader recovers. A corpus meant for both languages
   avoids them.
 
@@ -633,3 +637,9 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   whitespace, which the TypeScript writer emitted for such strings and now writes
   double-quoted, JSON-style. Relaxed in the same change: a tab may separate tokens on a
   line, as TypeScript already allowed. Python parses with libyaml.
+- **3.1 — 2026-11-28:** both writers stripped all trailing whitespace from the emitted
+  YAML, which reached into the last value: a final U+00A0, U+3000, U+2009 or U+FEFF
+  read back without it, and the TypeScript writer's `|` and `|+` block scalars lost
+  their final line breaks. Writers now strip nothing but the line break the closing
+  rule reuses, and TypeScript writes a last string ending in LF double-quoted
+  (§4.2). Adds the `frontmatter.last-value` fixtures (§11.2).
