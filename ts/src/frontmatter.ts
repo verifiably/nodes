@@ -1,4 +1,4 @@
-import { CST, Document, parseDocument, visit } from "yaml";
+import { CST, Document, type Scalar, isMap, isScalar, isSeq, parseDocument, visit } from "yaml";
 import { z } from "zod";
 import { ValidationError } from "./errors.js";
 import { type Node, makeNode } from "./node.js";
@@ -208,6 +208,12 @@ function isPlainRelatesTo(rel: Relation, nodeId: string): boolean {
   );
 }
 
+function lastScalar(node: unknown): Scalar | null {
+  if (isMap(node)) return lastScalar(node.items.at(-1)?.value);
+  if (isSeq(node)) return lastScalar(node.items.at(-1));
+  return isScalar(node) ? node : null;
+}
+
 export function nodeToMarkdown(node: Node): string {
   const fm: Record<string, unknown> = { id: node.id, uid: node.uid, kind: node.kind, title: node.title };
   if (node.metadata.created !== null) fm.created = node.metadata.created;
@@ -230,8 +236,14 @@ export function nodeToMarkdown(node: Node): string {
       if (typeof node.value === "string" && TAB_LEADING_LINE.test(node.value)) node.type = "QUOTE_DOUBLE";
     },
   });
+  // The closing rule reuses the frontmatter's last line break, which a block scalar ending
+  // it needs: libyaml reads `|` there without its final newline, and `|+` loses one.
+  const last = lastScalar(doc.contents);
+  if (last !== null && typeof last.value === "string" && last.value.endsWith("\n")) last.type = "QUOTE_DOUBLE";
   // JSON-style double quotes never fold: yaml 2.9's folding double-quoted emitter turns
   // a one-space line into a backslash and can split a surrogate pair.
-  const yamlText = doc.toString({ doubleQuotedAsJSON: true }).trimEnd();
-  return `---\n${yamlText}\n---\n${node.body}`;
+  // toString ends the mapping with one newline, which the closing rule reuses; any wider
+  // strip would reach into the last value (a trailing U+00A0 or U+3000).
+  const yamlText = doc.toString({ doubleQuotedAsJSON: true });
+  return `---\n${yamlText}---\n${node.body}`;
 }

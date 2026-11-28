@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../src/errors.js";
 import { nodeFromBytes, nodeFromMarkdown, nodeToMarkdown, splitFrontmatter } from "../src/frontmatter.js";
-import { makeNode } from "../src/node.js";
+import { type Node, makeNode } from "../src/node.js";
 import { toCanonical } from "../src/projection.js";
 
 const DOC = "---\nid: topic:x\nuid: abc\nkind: topic\ntitle: X\n---\nhello body\n";
@@ -136,4 +136,46 @@ it.each([
   const frontmatter = text.slice(0, text.indexOf("\n---\n", 4));
   expect(frontmatter.split("\n").filter((line) => /^[ ]*\t/.test(line))).toEqual([]);
   expect(nodeFromMarkdown(text).facets.f.x).toBe(value);
+});
+
+const FIXTURES = fileURLToPath(new URL("../../fixtures/", import.meta.url));
+const readFixture = (name: string): unknown => JSON.parse(readFileSync(`${FIXTURES}${name}`, "utf-8"));
+const LAST_VALUES = (readFixture("frontmatter.last-value.json") as { values: string[] }).values;
+type LastValueEntry = { position: "facet" | "title"; value: string; document: string };
+
+// The facet ends the frontmatter of the first node; the title ends the second's.
+const lastValueNodes = (value: string): ["facet" | "title", Node][] => [
+  ["facet", makeNode({ id: "k:a", uid: "u", kind: "k", title: "T", facets: { f: { x: value } } })],
+  ["title", makeNode({ id: "k:a", uid: "u", kind: "k", title: `T${value}` })],
+];
+const lastValue = (node: Node, position: "facet" | "title"): unknown =>
+  position === "facet" ? node.facets.f.x : node.title;
+const emission = (): LastValueEntry[] =>
+  LAST_VALUES.flatMap((value) =>
+    lastValueNodes(value).map(([position, node]) => ({
+      position,
+      value: lastValue(node, position) as string,
+      document: nodeToMarkdown(node),
+    })),
+  );
+
+describe("the value ending the frontmatter", () => {
+  // LS and PS round-trip within one language only: the two parsers read them differently (§13).
+  it.each([...LAST_VALUES, "t ", "t "])("round-trips %j", (value) => {
+    for (const [position, node] of lastValueNodes(value)) {
+      expect(lastValue(nodeFromMarkdown(nodeToMarkdown(node)), position)).toBe(lastValue(node, position));
+    }
+  });
+
+  it("the committed ts emission is current (regenerate-and-diff guard)", () => {
+    expect(readFixture("frontmatter.last-value.ts-emit.json")).toEqual(emission());
+  });
+
+  it("reads the values Python wrote", () => {
+    const emitted = readFixture("frontmatter.last-value.py-emit.json") as LastValueEntry[];
+    expect(emitted.map((e) => [e.position, e.value])).toEqual(emission().map((e) => [e.position, e.value]));
+    for (const entry of emitted) {
+      expect(lastValue(nodeFromMarkdown(entry.document), entry.position)).toBe(entry.value);
+    }
+  });
 });
