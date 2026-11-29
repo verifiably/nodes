@@ -21,7 +21,8 @@ Member of the verifiably family (https://github.com/verifiably/docs/blob/main/ov
 - `just test-fast` selects affected tests (pytest-testmon and Vitest changed).
   `just test` requests both full suites; `just test-full` forces them explicitly.
 - `just check` composes mandatory `just check-hygiene` (ops-check, ops-docs and
-  tasks check) with broad `just check-code` (Ruff, Pyright, tsc and Biome).
+  tasks check) with `just check-code` (Ruff, Pyright, tsc and Biome), which runs
+  by default because it is not a broad target.
   `just gate` composes check and test. Run recipes from anywhere in the tree.
 - Checkout-local `.tt.toml`, validated by `tools/tt`, governs broad execution.
   The committed policy disables automatic broad work. Missing policy means enabled.
@@ -30,8 +31,8 @@ Member of the verifiably family (https://github.com/verifiably/docs/blob/main/ov
   `TT_FORCE=1`; hosted broad verification requires that explicit setting.
 - Every executed check goes through `tools/tt`; do not call pytest, npm test,
   Ruff, Pyright, tsc or Biome directly. Composing aliases add no timer.
-- Git hooks retain hygiene and request broad children separately. Fresh clones
-  install hooks with `git config core.hooksPath .githooks`.
+- Git hooks run hygiene and check-code, and request broad suites separately.
+  Fresh clones install hooks with `git config core.hooksPath .githooks`.
 - CI keeps Python 3.11/3.13 and Node 20/24, sets `TT_FORCE=1` explicitly and
   retains per-job JUnit/module inventory artifacts for 30 days. Its validated
   configuration covers branch pushes and fork PRs, with reusable Release calls.
