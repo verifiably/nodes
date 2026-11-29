@@ -1,9 +1,9 @@
 # Test execution policy
 
 Type: development guide; document types 1. How nodes runs its checks: setup,
-the focused, fast and full test routes, hygiene versus broad checks, Git hooks,
-hosted CI and its evidence artifacts, and rollback. [`AGENTS.md`](../AGENTS.md)
-summarizes the gates and the [`justfile`](../justfile) defines every recipe.
+the focused, fast and full test routes, hygiene, code checks and broad suites,
+Git hooks, hosted CI and its evidence artifacts, and rollback.
+[`AGENTS.md`](../AGENTS.md) summarizes the gates and the [`justfile`](../justfile) defines every recipe.
 
 Development commands run from any directory through the root justfile. Their
 execution decisions come from the invoking Git top level's `.tt.toml`, validated
@@ -31,8 +31,8 @@ Do not use this protected route to run a whole suite as a policy bypass.
 `just test-fast` retains pytest-testmon selection and Vitest's changed selection;
 an empty affected selection is not a successful full-suite verification.
 `just test` requests both complete suites. `just test-full` explicitly runs them
-with `TT_FORCE=1`; only the inner suite produces a timing record. Use
-`TT_FORCE=1 just check-code` for deliberate broad static verification.
+with `TT_FORCE=1`; only the inner suite produces a timing record.
+`just check-code` is not a broad target and runs without `TT_FORCE=1`.
 
 ## Without the maintainers' host tools
 
@@ -47,29 +47,31 @@ npm and `just` on `PATH`:
 just test-one python tests/test_paths.py
 just test-one ts tests/paths.test.ts
 TT_FORCE=1 just test
-TT_FORCE=1 just check-code
+just check-code
 ```
 
-## Hygiene, hooks and policy skips
+## Hygiene, code checks, hooks and policy skips
 
 `just check-hygiene` always runs ops-check, generated-document validation and
-tasks check. `just check-code` runs Ruff, Pyright, tsc and Biome. `just check`
+tasks check. `just check-code` runs Ruff, Pyright, tsc and Biome at every
+stage; the policy does not list it as broad. `just check`
 and `just gate` compose sequential children without enclosing timers.
 
-Pre-commit times hygiene under its hook target, then requests check-code.
+Pre-commit times hygiene under its hook target, then runs check-code.
 Pre-push preserves SSH keepalive and ref handling, clears Git-local environment
-variables, times hygiene, then requests check-code and the suite. A push to
+variables, times hygiene, runs check-code, then requests the suite. A push to
 validated covered refs may use the existing fast selectors instead.
-A policy-off uncovered push warns and retains hygiene; it does not restore a
-local broad suite. Hook timers measure hygiene only; child timings describe
-broad work separately.
+A policy-off uncovered push warns and retains hygiene and check-code; it does not
+restore a local broad suite. Hook timers measure hygiene only; child timings
+describe check-code and broad work separately.
 
-With an approved `automatic_broad=false` policy, broad test and code-check requests
-record explicit skipped decisions with null outcomes. Protected focused/setup/
-hygiene commands still run. Skips are not passing suites or latency samples.
+With an approved `automatic_broad=false` policy, broad test requests record
+explicit skipped decisions with null outcomes. Protected focused/setup/
+hygiene commands and check-code still run. Skips are not passing suites or
+latency samples.
 Missing or invalid policy never means disabled. Hosted broad calls without
-explicit `TT_FORCE=1` fail instead of silently skipping. Under policy-off,
-routine lint and type errors may surface only in the next completed CI run.
+explicit `TT_FORCE=1` fail instead of silently skipping. Lint and type errors
+surface locally at commit, since check-code is not policy-skipped.
 
 ## Hosted verification
 
@@ -98,7 +100,7 @@ runtime skip reasons; Vitest may not, so annotate guards from the exact source
 revision as source-derived reasons, never claim they were runtime messages.
 Neither a workflow trigger nor a green job alone proves equivalent coverage.
 
-The broad target list is test, test-fast, check-code, ci-python and ci-typescript.
+The broad target list is test, test-fast, ci-python and ci-typescript.
 Origin coverage includes all branches and Release's `v*` tags. Manual npm dry-runs
 use --force to rehearse already-published versions; tag dry-runs and real
 publication retain registry eligibility checks. Actual tag-trigger execution and

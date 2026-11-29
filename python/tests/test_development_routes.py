@@ -11,7 +11,9 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-BROAD = ["test", "test-fast", "check-code", "ci-python", "ci-typescript"]
+BROAD = ["test", "test-fast", "ci-python", "ci-typescript"]
+CHECK_CODE = [["uv", ["run", "--frozen", "ruff", "check", "."]], ["uv", ["run", "--frozen", "pyright", "src"]],
+              ["npm", ["run", "typecheck"]], ["npm", ["run", "check"]]]
 
 STUB = r'''
 import json, os, pathlib, shutil, sys
@@ -184,10 +186,12 @@ def test_hooks_keep_hygiene_and_propagate_failure(checkout, recipe):
     checkout.policy()
     result = checkout.just(recipe)
     assert result.returncode == 0, result.stderr
-    assert [e[0] for e in checkout.events()] == ["ops-check", "ops-docs", "tasks"]
+    assert [e[0] for e in checkout.events()[:3]] == ["ops-check", "ops-docs", "tasks"]
+    assert [e[:2] for e in checkout.events()[3:]] == CHECK_CODE
+    assert [r["execution"] for r in checkout.rows() if r["target"] == "check-code"] == ["ran"]
     skipped = [r for r in checkout.rows() if r.get("execution") == "skipped"]
-    assert {r["target"] for r in skipped} == ({"check-code"} if recipe in ("hook-pre-commit", "check") else
-                                              {"check-code", "test-fast" if recipe.endswith("fast") else "test"})
+    assert {r["target"] for r in skipped} == (set() if recipe in ("hook-pre-commit", "check") else
+                                              {"test-fast" if recipe.endswith("fast") else "test"})
     assert all(all(r[k] is None for k in ("exit", "tests", "selection", "slowest")) for r in skipped)
     checkout.env["FAIL_STEP"] = "ops-check"
     before = len(checkout.events())
