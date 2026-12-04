@@ -47,6 +47,10 @@ const LINE_START_BOM = /(?:^|\n)\uFEFF/;
 /** A line whose leading whitespace holds a tab. */
 const TAB_LEADING_LINE = /(?:^|\n) *\t/;
 
+// PyYAML's timestamp resolver also accepts an empty fractional part and wider offsets.
+const PYYAML_TIMESTAMP =
+  /^\d{4}-\d{1,2}-\d{1,2}(?:[Tt]|[ \t]+)\d{1,2}:\d{2}:\d{2}(?:\.\d*)?(?:[ \t]*(?:Z|[+-]\d{1,2}(?::\d{2})?))?$/;
+
 /** The reader refuses every surrogate, so the writer must not emit one: `yaml` would
  * write a lone surrogate as a `\u` escape no kernel reads back. */
 function refuseSurrogates(value: unknown): void {
@@ -228,12 +232,17 @@ export function nodeToMarkdown(node: Node): string {
   if (node.deprecatedIds.length > 0) fm.deprecated_ids = node.deprecatedIds;
 
   refuseSurrogates(fm);
-  const doc = new Document(fm, { sortMapEntries: false });
+  const doc = new Document(fm, { sortMapEntries: false, compat: "yaml-1.1" });
   visit(doc, {
-    // A block scalar would put the tab in its line's leading whitespace, which libyaml
-    // (the Python reader) refuses; a double-quoted scalar escapes it.
     Scalar(_, node) {
-      if (typeof node.value === "string" && TAB_LEADING_LINE.test(node.value)) node.type = "QUOTE_DOUBLE";
+      const value = node.value;
+      // Escape leading tabs for libyaml and quote PyYAML's implicit tags missed by compat.
+      if (
+        typeof value === "string" &&
+        (TAB_LEADING_LINE.test(value) || value === "=" || PYYAML_TIMESTAMP.test(value))
+      ) {
+        node.type = "QUOTE_DOUBLE";
+      }
     },
   });
   // The closing rule reuses the frontmatter's last line break, which a block scalar ending

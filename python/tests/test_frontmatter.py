@@ -163,6 +163,16 @@ def test_writing_a_surrogate_is_a_validation_error(node):
 
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
+
+
+def test_python_reads_ambiguous_scalars_and_keys_typescript_wrote():
+    facets = json.loads((FIXTURES / "frontmatter.ambiguous-scalars.json").read_text(encoding="utf-8"))
+    emitted = (FIXTURES / "frontmatter.ambiguous-scalars.ts-emit.md").read_text(encoding="utf-8")
+    parsed = node_from_markdown(emitted)
+    assert parsed.title == "yes"
+    assert parsed.facets == facets
+
+
 LAST_VALUES = json.loads((FIXTURES / "frontmatter.last-value.json").read_text(encoding="utf-8"))["values"]
 
 

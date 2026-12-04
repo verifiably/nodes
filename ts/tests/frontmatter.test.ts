@@ -140,6 +140,17 @@ it.each([
 
 const FIXTURES = fileURLToPath(new URL("../../fixtures/", import.meta.url));
 const readFixture = (name: string): unknown => JSON.parse(readFileSync(`${FIXTURES}${name}`, "utf-8"));
+
+it("preserves the committed emission of YAML-ambiguous strings and mapping keys", () => {
+  const facets = readFixture("frontmatter.ambiguous-scalars.json") as Node["facets"];
+  const node = makeNode({ id: "topic:t", uid: "u1", kind: "topic", title: "yes", facets });
+  const emitted = nodeToMarkdown(node);
+  expect(emitted).toBe(readFileSync(`${FIXTURES}frontmatter.ambiguous-scalars.ts-emit.md`, "utf-8"));
+  const parsed = nodeFromMarkdown(emitted);
+  expect(parsed.title).toBe("yes");
+  expect(parsed.facets).toEqual(facets);
+});
+
 const LAST_VALUES = (readFixture("frontmatter.last-value.json") as { values: string[] }).values;
 type LastValueEntry = { position: "facet" | "title"; value: string; document: string };
 

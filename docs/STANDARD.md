@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 3.1 of the portable `nodes`
+Type: standard; document types 1. This is version 3.2 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -232,6 +232,11 @@ preserved verbatim). Top-level fields:
   string or the date scalar YAML yields for the unquoted spelling — the boundary's only
   conversion. Nothing is coerced. Every violation raises `ValidationError`, the only
   error the parse floor raises.
+
+- **String scalars.** Writers MUST quote any string whose plain spelling Python's
+  YAML 1.1 loader would resolve to an implicit tag other than string. This applies
+  to mapping keys and values at every depth, including strings such as `yes`, `010`,
+  `1_000`, `2026-06-26`, and `2026-06-26T14:10:00Z`.
 
 ### 4.3 Serialized relation forms
 
@@ -556,6 +561,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 | `damaged-corpus/`, `damaged.oracle.json` | collecting-mode findings, accepted members and strict's refusal over one committed damaged tree (parse, placement, uid and id collisions, and a dangling ref into an excluded member), plus single-fault subsets pinning each strict error |
 | `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept |
 | `frontmatter.last-value.json`, `frontmatter.last-value.py-emit.json`, `frontmatter.last-value.ts-emit.json` | the value ending the frontmatter (trailing Unicode whitespace, trailing line breaks), as the last facet value and as a title-last node's title: each language re-emits (regenerate-and-diff), reads its own output back and parses the other's |
+| `frontmatter.ambiguous-scalars.json`, `frontmatter.ambiguous-scalars.ts-emit.md` | YAML-ambiguous string keys and values, including a date-shaped release: TypeScript re-emits the fixture and both readers recover the fixture's types and values |
 | `search.tokenizer.json` | tokenizer freeze |
 | `search-corpus/`, `search.oracle.json` | BM25F ranked ids + 6-dp scores |
 | `similarity-corpus/`, `similarity.vectors.json`, `similarity.oracle.json` | similarity ranking over frozen vectors (model embeddings are not portable) |
@@ -584,7 +590,8 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   whitespace-only line or after a `-`, `?` or explicit-value `:` indicator, a comment
   with no space after a block-scalar header, a double-quoted continuation line opening
   with a tab, anchor names with `.` or `:`, local tags, duplicate keys, merge keys,
-  YAML 1.1 scalars (`yes`, `010`, timestamps), and a `|` block scalar ending the
+  unquoted YAML 1.1 scalars in input (`yes`, `010`, timestamps, see the writer rule
+  in §4.2), and a `|` block scalar ending the
   frontmatter (Python drops its final newline; writers quote a last string ending in LF). The TypeScript writer also emits
   space-only lines in a way neither reader recovers. A corpus meant for both languages
   avoids them.
@@ -643,3 +650,6 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   their final line breaks. Writers now strip nothing but the line break the closing
   rule reuses, and TypeScript writes a last string ending in LF double-quoted
   (§4.2). Adds the `frontmatter.last-value` fixtures (§11.2).
+- **3.2 — 2026-12-04:** TypeScript now quotes strings that Python's YAML 1.1 loader
+  would resolve as another type, including mapping keys and nested scalars (§4.2).
+  Adds a shared reader check against TypeScript emission (§11.2).
