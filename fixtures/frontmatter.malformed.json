@@ -101,6 +101,9 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!merge <<\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [<<]\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: !!merge {x: 1}\n---\n",
-    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    <<: {x: 1}\r\n---\r\n"
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    <<: {x: 1}\r\n---\r\n",
+    "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
+    "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    <<: *a\n    x: 2\n---\n",
+    "---\n%YAML 1.1\n--- \nbase: &b {id: k:a, uid: u, kind: k, title: T}\n<<: *b\n---\n"
   ]
 }

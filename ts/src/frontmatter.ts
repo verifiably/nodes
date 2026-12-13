@@ -50,11 +50,15 @@ function plain(value: unknown, path: Set<object> = new Set()): unknown {
 const MERGE_TAG = "tag:yaml.org,2002:merge";
 
 /** Whether PyYAML reads a node as the YAML merge tag: any node tagged `!!merge`, which
- * `yaml` expands, or a `<<` that `yaml` reads as a string, untagged and plain or under
- * the non-specific `!`, which PyYAML resolves by content even when quoted. */
+ * `yaml` expands; a plain `<<` key `yaml` resolved as its merge key, whose value is a
+ * symbol (under a `%YAML 1.1` directive); or a `<<` that `yaml` reads as a string,
+ * untagged and plain or under the non-specific `!`, which PyYAML resolves by content
+ * even when quoted. */
 function isMergeTag(node: YamlNode): boolean {
   if (node.tag === MERGE_TAG) return true;
-  if (!isScalar(node) || node.value !== "<<") return false;
+  if (!isScalar(node)) return false;
+  if (typeof node.value === "symbol") return true;
+  if (node.value !== "<<") return false;
   return node.tag === "!" || (node.tag === undefined && node.type === "PLAIN");
 }
 
