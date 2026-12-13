@@ -105,5 +105,15 @@
     "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
     "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    <<: *a\n    x: 2\n---\n",
     "---\n%YAML 1.1\n--- \nbase: &b {id: k:a, uid: u, kind: k, title: T}\n<<: *b\n---\n"
+  ],
+  "literal_merge_token": [
+    {"text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {!!str <<: {x: 1}}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !<tag:yaml.org,2002:str> <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n%TAG !s! tag:yaml.org,2002:\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !s!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    !!str <<: *a\n    x: 2\n---\n", "f": {"<<": {"x": 1}, "x": 2}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {k: &k !!str <<}\n  f:\n    *k : {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
+    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"<<\": {x: 1}\n---\n", "f": {"<<": {"x": 1}}}
   ]
 }

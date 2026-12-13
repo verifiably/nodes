@@ -62,12 +62,13 @@ function isMergeTag(node: YamlNode): boolean {
   return node.tag === "!" || (node.tag === undefined && node.type === "PLAIN");
 }
 
-/** Refuse the merge tag and keys a mapping repeats (STANDARD §4.2) on the parsed
- * document, before `toJS` could merge or overwrite. `yaml` refuses a repeated scalar key
- * itself but compares an alias key by identity, so here an alias key stands for the
- * scalar it names. One pass in document order, so an alias names the last anchor before
- * it, as `toJS` resolves it, and no alias subtree is expanded. */
-function refuseMergeAndRepeatedKeys(doc: Document.Parsed): void {
+/** Check mapping keys on the parsed document (STANDARD §4.2), before `toJS` could merge
+ * or overwrite: refuse the merge tag and keys a mapping repeats, and keep an explicitly
+ * tagged `<<` key the field it names. `yaml` refuses a repeated scalar key itself but
+ * compares an alias key by identity, so here an alias key stands for the scalar it
+ * names. One pass in document order, so an alias names the last anchor before it, as
+ * `toJS` resolves it, and no alias subtree is expanded. */
+function checkMappingKeys(doc: Document.Parsed): void {
   const anchors = new Map<string, YamlNode>();
   const keysByMap = new Map<YAMLMap, Set<unknown>>();
   visit(doc, {
@@ -78,6 +79,13 @@ function refuseMergeAndRepeatedKeys(doc: Document.Parsed): void {
       if (!isAlias(node) && node.anchor !== undefined) anchors.set(node.anchor, node);
     },
     Pair(_, pair, path) {
+      // Under `%YAML 1.1` `yaml` merges an unquoted `<<` key whatever its tag, where
+      // PyYAML reads an explicitly tagged one (`!!str <<`) as the field `<<`. Marked
+      // quoted, `toJS` reads it as a field too; the Node visitor still refuses a `! <<`.
+      const literal = pair.key;
+      if (isScalar(literal) && literal.value === "<<" && literal.type === "PLAIN" && literal.tag !== undefined) {
+        literal.type = "QUOTE_DOUBLE";
+      }
       const map = path.at(-1);
       const key = isAlias(pair.key) ? anchors.get(pair.key.source) : pair.key;
       if (!isMap(map) || !isScalar(key)) return;
@@ -160,7 +168,7 @@ export function splitFrontmatter(text: string): [Record<string, unknown>, string
   if (doc.errors.length > 0) {
     throw new ValidationError(`invalid frontmatter YAML: ${doc.errors[0].message}`);
   }
-  refuseMergeAndRepeatedKeys(doc);
+  checkMappingKeys(doc);
   visit(doc, {
     Scalar(_, node) {
       if (node.type !== "QUOTE_DOUBLE") return;

@@ -151,6 +151,13 @@ def test_a_merge_key_is_refused(text):
         node_from_markdown(text)
 
 
+@pytest.mark.parametrize("case", MALFORMED["literal_merge_token"], ids=lambda c: c["text"].replace("\n", "|")[:60])
+def test_a_quoted_or_tagged_merge_token_reads_as_the_field_it_names(case):
+    """Under `%YAML 1.1` TypeScript's parser merges an unquoted `<<` key whatever its
+    tag; both readers read an explicitly string-tagged one as the field `<<`."""
+    assert node_from_markdown(case["text"]).facets["f"] == case["f"]
+
+
 @pytest.mark.parametrize("key", ['"<<"', "'<<'", "!!str <<"])
 def test_a_quoted_or_str_tagged_merge_token_is_an_ordinary_key(key):
     node = node_from_markdown(f'---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    {key}: "<<"\n---\n')

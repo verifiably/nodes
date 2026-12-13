@@ -88,7 +88,13 @@ describe("frontmatter", () => {
 
 const malformed = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../fixtures/frontmatter.malformed.json", import.meta.url)), "utf-8"),
-) as { rejected: string[]; accepted: string[]; repeated_key: string[]; merge_key: string[] };
+) as {
+  rejected: string[];
+  accepted: string[];
+  repeated_key: string[];
+  merge_key: string[];
+  literal_merge_token: { text: string; f: Record<string, unknown> }[];
+};
 
 for (const text of malformed.rejected) {
   it(`rejects ${JSON.stringify(text.slice(0, 48))} with ValidationError`, () => {
@@ -124,6 +130,13 @@ it("compares an alias key as the scalar its last earlier anchor names, as toJS r
   const later = nodeFromMarkdown(`${head}  a: {p: &k x}\n  f: {*k : 1, y: 2}\n  b: {q: &k y}\n---\n`);
   expect(later.facets.f).toEqual({ x: 1, y: 2 });
 });
+// Under `%YAML 1.1` `yaml` merges an unquoted `<<` key whatever its tag; both readers
+// read an explicitly string-tagged one as the field `<<`.
+for (const { text, f } of malformed.literal_merge_token) {
+  it(`reads the merge token in ${JSON.stringify(text.slice(0, 60))} as the field it names`, () => {
+    expect(nodeFromMarkdown(text).facets.f).toEqual(f);
+  });
+}
 it.each(['"<<"', "'<<'", "!!str <<"])("reads %s as an ordinary key and writes it quoted", (key) => {
   const node = nodeFromMarkdown(`---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ${key}: "<<"\n---\n`);
   expect(node.facets).toEqual({ f: { "<<": "<<" } });
