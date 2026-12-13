@@ -36,7 +36,8 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"\\uD800\": 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: x\ud800\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n﻿extra: 1\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n﻿# c\n---\n"
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n﻿# c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets: !!map [a]\n---\n"
   ],
   "accepted": [
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\nbody\n",
@@ -49,6 +50,57 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nrelations:\n- predicate: p\n  target: k:b\n  weight: null\n  attrs:\n    n: null\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle:\tT\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: \"\\U0001F600 \\\\uD800\"\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\t\n---\n"
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\t\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"<<\": {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    '<<': 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"<<\"\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    =: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {x: 1}\n  g: {x: 2}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k x\n    *k : 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {a: &k x}\n  f: {*k : 1}\n  h: {*k : 2}\n---\n",
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f: {x: 1}\r\n  g: {x: 2}\r\n---\r\n"
+  ],
+  "repeated_key": [
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ntitle: T\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: A\ntitle: B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1\n    x: 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets: {f: {x: 1, x: 2}}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nrelations:\n- predicate: p\n  predicate: q\n  target: k:b\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n\"title\": B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n'title': B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n\"\\x74itle\": B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n!!str title: B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? x\n    : 1\n    x: 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    =: 1\n    \"=\": 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\n&t title: A\n*t : B\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    &k x: 1\n    *k : 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k x\n    x: 1\n    *k : 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k \"x\"\n    x: 1\n    *k : 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {a: &k x}\n  f:\n    *k : 1\n    *k : 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {a: &k x}\n  f: {x: 1, *k : 2}\n---\n",
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: A\r\ntitle: B\r\n---\r\n",
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    &k x: 1\r\n    *k : 2\r\n---\r\n"
+  ],
+  "merge_key": [
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! <<: {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! \"<<\": 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! <<\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  b: &b {y: 2}\n  f:\n    <<: [*a, *b]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    <<: *a\n    x: 2\n---\n",
+    "---\nbase: &b {id: k:a, uid: u, kind: k, title: T}\n<<: *b\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {<<: {x: 1}}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? <<\n    : {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge <<: {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge m: {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !<tag:yaml.org,2002:merge> <<: {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g:\n    &m <<: {y: 1}\n  f:\n    *m : {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    y: &m <<\n    *m : {x: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: <<\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!merge <<\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [<<]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: !!merge {x: 1}\n---\n",
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    <<: {x: 1}\r\n---\r\n"
   ]
 }

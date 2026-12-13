@@ -25,7 +25,7 @@ npm install @verifiably/nodes
 ```
 
 The published packages are version 0.2.0 and implement standard 2.0. `main`
-implements [standard](docs/STANDARD.md) 3.1 and is unreleased, so APIs added since
+implements [standard](docs/STANDARD.md) 4.0 and is unreleased, so APIs added since
 0.2.0 need a checkout of this repository, prepared as the
 [test guide](docs/test-execution-policy.md#without-the-maintainers-host-tools)
 describes.

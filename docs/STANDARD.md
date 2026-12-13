@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 3.2 of the portable `nodes`
+Type: standard; document types 1. This is version 4.0 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -225,9 +225,15 @@ preserved verbatim). Top-level fields:
   `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
   `null` is malformed — of strings, mappings, strings respectively. `facets` is absent
   or a mapping of mappings. Every mapping key, at any depth, is a string; a cyclic
-  alias is malformed. `null` for a named optional top-level field is malformed — only
-  absence defaults; payload interiors (facets, relation `attrs`) are unconstrained.
-  `version` is an integer; a relation's `directed` is a boolean, `weight` a number or
+  alias is malformed. No mapping repeats a key: two keys that read as the same value,
+  however quoted or escaped or reached through an alias, are malformed even when their
+  values agree; a key reused in another mapping and an alias shared between branches
+  stay legal. The YAML merge tag is malformed wherever it stands, as a key or a value:
+  a plain `<<`, a `<<` under the non-specific `!` tag, and any `!!merge` node (Python
+  would merge where TypeScript reads a field). A quoted `"<<"` or `!!str <<` is an
+  ordinary string, which writers quote (the string-scalar rule below). `null` for a
+  named optional top-level field is malformed — only absence defaults; payload
+  interiors (facets, relation `attrs`) are unconstrained. `version` is an integer; a relation's `directed` is a boolean, `weight` a number or
   `null`, `attrs` a mapping. `created` / `updated` are calendar dates, as the ISO
   string or the date scalar YAML yields for the unquoted spelling — the boundary's only
   conversion. Nothing is coerced. Every violation raises `ValidationError`, the only
@@ -508,8 +514,10 @@ The cross-language ranking contract is the 6-decimal, round-half-up score key
   startup speed.
 - A snapshot records accepted members only; exclusion is never persisted and
   re-derives on open. A snapshot at an earlier schema version is discarded and the
-  corpus rebuilds cold; schema versions are per language and were changed by the 2.0
-  parse floor.
+  corpus rebuilds cold; schema versions are per language. A change that makes the parse
+  floor refuse documents it accepted changes them too, since an unchanged file is never
+  read again under the same version: the 2.0 parse floor did, and so did 4.0's key rules
+  (§4.2).
 
 ## 11. Conformance fixtures
 
@@ -559,7 +567,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 | `path-collision.oracle.json` | mapped-path collision admission and reporting: key groups, refused and admitted mutations, `check` findings; logical descriptions only — the well-placed case pair is constructed in-test |
 | `uid.oracle.json` | non-empty opaque uid acceptance (round-trip) and empty-uid rejection |
 | `damaged-corpus/`, `damaged.oracle.json` | collecting-mode findings, accepted members and strict's refusal over one committed damaged tree (parse, placement, uid and id collisions, and a dangling ref into an excluded member), plus single-fault subsets pinning each strict error |
-| `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept |
+| `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept, with the texts refused for a repeated key or the merge tag listed apart so each reader's reason is checked |
 | `frontmatter.last-value.json`, `frontmatter.last-value.py-emit.json`, `frontmatter.last-value.ts-emit.json` | the value ending the frontmatter (trailing Unicode whitespace, trailing line breaks), as the last facet value and as a title-last node's title: each language re-emits (regenerate-and-diff), reads its own output back and parses the other's |
 | `frontmatter.ambiguous-scalars.json`, `frontmatter.ambiguous-scalars.ts-emit.md` | YAML-ambiguous string keys and values, including a date-shaped release: TypeScript re-emits the fixture and both readers recover the fixture's types and values |
 | `search.tokenizer.json` | tokenizer freeze |
@@ -589,12 +597,13 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   whitespace (block-scalar content, flow continuation lines, before a comment), on a
   whitespace-only line or after a `-`, `?` or explicit-value `:` indicator, a comment
   with no space after a block-scalar header, a double-quoted continuation line opening
-  with a tab, anchor names with `.` or `:`, local tags, duplicate keys, merge keys,
-  unquoted YAML 1.1 scalars in input (`yes`, `010`, timestamps, see the writer rule
-  in §4.2), and a `|` block scalar ending the
-  frontmatter (Python drops its final newline; writers quote a last string ending in LF). The TypeScript writer also emits
-  space-only lines in a way neither reader recovers. A corpus meant for both languages
-  avoids them.
+  with a tab, anchor names with `.` or `:`, a redefined anchor (Python refuses it),
+  local tags, the non-specific `!` tag (Python resolves `! 12` as an integer,
+  TypeScript as a string), unquoted YAML 1.1 scalars in input (`yes`, `010`,
+  timestamps, see the writer rule in §4.2), and a `|` block scalar ending the
+  frontmatter (Python drops its final newline; writers quote a last string ending in
+  LF). The TypeScript writer also emits space-only lines in a way neither reader
+  recovers. A corpus meant for both languages avoids them.
 
 - No coordination (§7): `DefaultExecutor` serializes nothing, so a deployment using it
   supplies the single writer; a durable executor owns serialization.
@@ -653,3 +662,10 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 - **3.2 — 2026-12-04:** TypeScript now quotes strings that Python's YAML 1.1 loader
   would resolve as another type, including mapping keys and nested scalars (§4.2).
   Adds a shared reader check against TypeScript emission (§11.2).
+- **4.0 — 2026-12-13:** major because the parse floor now refuses documents a 3.2
+  kernel read (§4.2, `frontmatter.malformed.json`): a key repeated within a mapping,
+  which Python read as its last value, as TypeScript did when an alias repeated it; and
+  the YAML merge tag, which Python expanded as a key while TypeScript read a plain `<<`
+  as a string and expanded `!!merge`. Both per-language snapshot schema versions advance
+  so files a snapshot admitted are read again (§10). Writers already quoted a `<<`
+  string.

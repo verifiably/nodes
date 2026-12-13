@@ -1,13 +1,13 @@
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Corpus } from "../src/corpus.js";
-import { CollisionError } from "../src/errors.js";
+import { CollisionError, ValidationError } from "../src/errors.js";
 import { nodeToMarkdown } from "../src/frontmatter.js";
 import { makeNode } from "../src/node.js";
 import { relatesTo } from "../src/relations.js";
-import { snapshotPath } from "../src/snapshot.js";
+import { SNAPSHOT_SCHEMA_VERSION, hashBytes, snapshotPath } from "../src/snapshot.js";
 
 let root: string;
 beforeEach(() => {
@@ -108,4 +108,58 @@ describe("Corpus persistence", () => {
     writeFileSync(c.store.pathFor("topic:b"), nodeToMarkdown(b), "utf-8");
     expect(() => new Corpus(root)).toThrow(CollisionError);
   });
+});
+
+// The last snapshot schema written by a reader that kept a repeated key's last value.
+const LENIENT_SNAPSHOT_VERSION = 2;
+
+/** Seed topic:a and topic:b, then repeat a key in a.md. Given a version, a snapshot of
+ * that version already lists those exact bytes, as a reader that admitted them wrote it. */
+function repeatAKey(snapshotVersion: number | null): void {
+  const c = seed();
+  const path = c.store.pathFor("topic:a");
+  const repeated = readFileSync(path, "utf-8").replace("title: A\n", "title: A\ntitle: A\n");
+  if (snapshotVersion !== null) c.flushIndex();
+  writeFileSync(path, repeated, "utf-8");
+  if (snapshotVersion === null) return;
+  const doc = JSON.parse(readFileSync(snapshotPath(root), "utf-8"));
+  doc.version = snapshotVersion;
+  const row = doc.manifest.find((r: { path: string }) => r.path === "topic/a.md");
+  row.sha256 = hashBytes(readFileSync(path));
+  writeFileSync(snapshotPath(root), JSON.stringify(doc), "utf-8");
+}
+
+describe.each([
+  ["cold", null],
+  ["after a lenient snapshot", LENIENT_SNAPSHOT_VERSION],
+])("a repeated key, %s", (_, snapshotVersion) => {
+  it("refuses strict construction", () => {
+    repeatAKey(snapshotVersion);
+    expect(() => new Corpus(root)).toThrow(ValidationError);
+  });
+
+  it("is excluded by collecting construction beside a healthy neighbour", () => {
+    repeatAKey(snapshotVersion);
+    const c = new Corpus(root, undefined, undefined, undefined, { mode: "collecting" });
+    expect(
+      c
+        .check()
+        .filter((f) => f.code === "parse-error")
+        .map((f) => [f.code, f.ref]),
+    ).toEqual([["parse-error", "topic/a.md"]]);
+    expect(c.all().map((n) => n.id)).toEqual(["topic:b"]);
+    expect(c.search("gamma").map((h) => h.id)).toEqual(["topic:b"]);
+  });
+});
+
+it("trusts unchanged bytes under a current snapshot without decoding them", () => {
+  // A warm open skips decoding an unchanged file, so a reader that refuses bytes it used
+  // to admit must advance SNAPSHOT_SCHEMA_VERSION for the refusal to reach them.
+  repeatAKey(SNAPSHOT_SCHEMA_VERSION);
+  expect(
+    new Corpus(root)
+      .search("gamma")
+      .map((h) => h.id)
+      .sort(),
+  ).toEqual(["topic:a", "topic:b"]);
 });

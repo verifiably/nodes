@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Hashable
 from datetime import date, datetime
 from typing import Any
 
@@ -9,6 +10,7 @@ from pydantic import ValidationError as PydanticValidationError
 # libyaml is the parse floor's scanner (STANDARD §4.2): a PyYAML built without it fails
 # here, at import, not on the first parse.
 from yaml import CSafeLoader
+from yaml.nodes import MappingNode
 
 from nodes.core.errors import ValidationError
 from nodes.core.node import Node, NodeMetadata
@@ -22,8 +24,35 @@ _LINE_START_BOM = re.compile("(?:^|\n)\ufeff")
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+
+
 def _malformed(message: str) -> ValidationError:
     return ValidationError(f"malformed frontmatter: {message}")
+
+
+class _StrictLoader(CSafeLoader):
+    """`CSafeLoader` with each mapping's keys checked before the mapping is merged or
+    built (STANDARD §4.2). A merge key is refused, so nothing is merged, and a repeated
+    key is refused before a later value can replace an earlier one. A subclass, so the
+    loader other code uses is unchanged."""
+
+    def construct_mapping(self, node: MappingNode, deep: bool = False) -> dict[Hashable, Any]:
+        if isinstance(node, MappingNode):
+            if any(key_node.tag == _MERGE_TAG for key_node, _ in node.value):
+                raise _malformed("a plain << or !!merge (the YAML merge tag) is not allowed")
+            # With no merge key, flattening only reads a `=` key (PyYAML's value tag) as a
+            # string, which the construction below would do anyway.
+            self.flatten_mapping(node)
+            seen: set[Hashable] = set()
+            for key_node, _ in node.value:
+                key = self.construct_object(key_node, deep=deep)
+                # An unhashable key is left to the construction below, which refuses it.
+                if isinstance(key, Hashable):
+                    if key in seen:
+                        raise _malformed(f"mapping key {key!r} is repeated (line {key_node.start_mark.line + 1})")
+                    seen.add(key)
+        return super().construct_mapping(node, deep=deep)
 
 
 def split_frontmatter(text: str) -> tuple[dict, str]:
@@ -47,7 +76,7 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
         # libyaml refuses every surrogate code point, raw or escaped (STANDARD §4.2); a
         # raw one surfaces as UnicodeEncodeError. PyYAML's timestamp constructor raises a
         # bare ValueError for an impossible date. Both are ValueErrors.
-        fm = yaml.load(source, Loader=CSafeLoader)
+        fm = yaml.load(source, Loader=_StrictLoader)
     except (yaml.YAMLError, ValueError) as exc:
         raise ValidationError(f"invalid frontmatter YAML: {exc}") from exc
     if fm is None:

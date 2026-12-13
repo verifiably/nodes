@@ -5,13 +5,20 @@ import json
 import pytest
 
 from nodes.core.corpus import Corpus
-from nodes.core.errors import CollisionError
+from nodes.core.errors import CollisionError, ValidationError
 from nodes.core.frontmatter import node_to_markdown
 from nodes.core.structural_index import Index
 from nodes.core.node import Node
 from nodes.core.relations import relates_to
 from nodes.core.search import SearchIndex
-from nodes.core.snapshot import ManifestEntry, hash_bytes, load_snapshot, snapshot_path, write_snapshot
+from nodes.core.snapshot import (
+    SNAPSHOT_SCHEMA_VERSION,
+    ManifestEntry,
+    hash_bytes,
+    load_snapshot,
+    snapshot_path,
+    write_snapshot,
+)
 
 
 class TermEmbedder:
@@ -262,3 +269,53 @@ def test_reconcile_uid_collision_raises(tmp_path):
     c.store.path_for("topic:b").write_text(node_to_markdown(b), encoding="utf-8")
     with pytest.raises(CollisionError):
         Corpus(tmp_path)
+
+
+# The last snapshot schema written by a reader that kept a repeated key's last value.
+LENIENT_SNAPSHOT_VERSION = 3
+
+
+def _repeat_a_key(root, snapshot_version: int | None) -> None:
+    """Seed topic:a and topic:b, then repeat a key in a.md. Given a version, a snapshot of
+    that version already lists those exact bytes, as a reader that admitted them wrote it."""
+    c = _seed(root)
+    path = c.store.path_for("topic:a")
+    repeated = path.read_text(encoding="utf-8").replace("title: A\n", "title: A\ntitle: A\n", 1)
+    if snapshot_version is not None:
+        c.flush_index()
+    path.write_text(repeated, encoding="utf-8")
+    if snapshot_version is None:
+        return
+    doc = json.loads(snapshot_path(root).read_text(encoding="utf-8"))
+    doc["version"] = snapshot_version
+    row = next(row for row in doc["manifest"] if row["path"] == "topic/a.md")
+    row["sha256"] = hash_bytes(path.read_bytes())
+    snapshot_path(root).write_text(json.dumps(doc), encoding="utf-8")
+
+
+ADMITTED_BEFORE = pytest.mark.parametrize(
+    "snapshot_version", [None, LENIENT_SNAPSHOT_VERSION], ids=["cold", "lenient-snapshot"]
+)
+
+
+@ADMITTED_BEFORE
+def test_a_repeated_key_refuses_strict_construction(tmp_path, snapshot_version):
+    _repeat_a_key(tmp_path, snapshot_version)
+    with pytest.raises(ValidationError, match="is repeated"):
+        Corpus(tmp_path)
+
+
+@ADMITTED_BEFORE
+def test_collecting_construction_excludes_a_repeated_key_beside_a_healthy_neighbour(tmp_path, snapshot_version):
+    _repeat_a_key(tmp_path, snapshot_version)
+    c = Corpus(tmp_path, mode="collecting")
+    assert [(f.code, f.ref) for f in c.check() if f.code == "parse-error"] == [("parse-error", "topic/a.md")]
+    assert [n.id for n in c.all()] == ["topic:b"]
+    assert [h.id for h in c.search("gamma")] == ["topic:b"]
+
+
+def test_a_current_snapshot_trusts_unchanged_bytes_without_decoding(tmp_path):
+    """A warm open skips decoding an unchanged file, so a reader that refuses bytes it
+    used to admit must advance SNAPSHOT_SCHEMA_VERSION for the refusal to reach them."""
+    _repeat_a_key(tmp_path, SNAPSHOT_SCHEMA_VERSION)
+    assert sorted(h.id for h in Corpus(tmp_path).search("gamma")) == ["topic:a", "topic:b"]

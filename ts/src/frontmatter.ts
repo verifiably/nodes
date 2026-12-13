@@ -1,4 +1,16 @@
-import { CST, Document, type Scalar, isMap, isScalar, isSeq, parseDocument, visit } from "yaml";
+import {
+  CST,
+  Document,
+  type Scalar,
+  type YAMLMap,
+  type Node as YamlNode,
+  isAlias,
+  isMap,
+  isScalar,
+  isSeq,
+  parseDocument,
+  visit,
+} from "yaml";
 import { z } from "zod";
 import { ValidationError } from "./errors.js";
 import { type Node, makeNode } from "./node.js";
@@ -33,6 +45,46 @@ function plain(value: unknown, path: Set<object> = new Set()): unknown {
   }
   path.delete(value);
   return out;
+}
+
+const MERGE_TAG = "tag:yaml.org,2002:merge";
+
+/** Whether PyYAML reads a node as the YAML merge tag: any node tagged `!!merge`, which
+ * `yaml` expands, or a `<<` that `yaml` reads as a string, untagged and plain or under
+ * the non-specific `!`, which PyYAML resolves by content even when quoted. */
+function isMergeTag(node: YamlNode): boolean {
+  if (node.tag === MERGE_TAG) return true;
+  if (!isScalar(node) || node.value !== "<<") return false;
+  return node.tag === "!" || (node.tag === undefined && node.type === "PLAIN");
+}
+
+/** Refuse the merge tag and keys a mapping repeats (STANDARD §4.2) on the parsed
+ * document, before `toJS` could merge or overwrite. `yaml` refuses a repeated scalar key
+ * itself but compares an alias key by identity, so here an alias key stands for the
+ * scalar it names. One pass in document order, so an alias names the last anchor before
+ * it, as `toJS` resolves it, and no alias subtree is expanded. */
+function refuseMergeAndRepeatedKeys(doc: Document.Parsed): void {
+  const anchors = new Map<string, YamlNode>();
+  const keysByMap = new Map<YAMLMap, Set<unknown>>();
+  visit(doc, {
+    Node(_, node) {
+      if (isMergeTag(node)) {
+        throw new ValidationError("malformed frontmatter: a plain << or !!merge (the YAML merge tag) is not allowed");
+      }
+      if (!isAlias(node) && node.anchor !== undefined) anchors.set(node.anchor, node);
+    },
+    Pair(_, pair, path) {
+      const map = path.at(-1);
+      const key = isAlias(pair.key) ? anchors.get(pair.key.source) : pair.key;
+      if (!isMap(map) || !isScalar(key)) return;
+      const keys = keysByMap.get(map) ?? new Set<unknown>();
+      if (keys.has(key.value)) {
+        throw new ValidationError(`malformed frontmatter: mapping key ${JSON.stringify(key.value)} is repeated`);
+      }
+      keys.add(key.value);
+      keysByMap.set(map, keys);
+    },
+  });
 }
 
 /** No surrogate code point reaches a frontmatter string (STANDARD §4.2), as libyaml
@@ -100,9 +152,11 @@ export function splitFrontmatter(text: string): [Record<string, unknown>, string
     throw new ValidationError("malformed frontmatter: frontmatter contains a surrogate code point");
   }
   const doc = parseDocument(source, { keepSourceTokens: true });
+  // `yaml`'s default `uniqueKeys` reports a repeated scalar key among these errors.
   if (doc.errors.length > 0) {
     throw new ValidationError(`invalid frontmatter YAML: ${doc.errors[0].message}`);
   }
+  refuseMergeAndRepeatedKeys(doc);
   visit(doc, {
     Scalar(_, node) {
       if (node.type !== "QUOTE_DOUBLE") return;

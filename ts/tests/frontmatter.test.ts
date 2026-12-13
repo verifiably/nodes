@@ -88,7 +88,7 @@ describe("frontmatter", () => {
 
 const malformed = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../fixtures/frontmatter.malformed.json", import.meta.url)), "utf-8"),
-) as { rejected: string[]; accepted: string[] };
+) as { rejected: string[]; accepted: string[]; repeated_key: string[]; merge_key: string[] };
 
 for (const text of malformed.rejected) {
   it(`rejects ${JSON.stringify(text.slice(0, 48))} with ValidationError`, () => {
@@ -101,6 +101,36 @@ for (const text of malformed.accepted) {
     expect(toCanonical(nodeFromMarkdown(nodeToMarkdown(node)))).toEqual(toCanonical(node));
   });
 }
+// Refused before the later value replaces the earlier one, however the key is spelled.
+// `yaml` refuses a repeated scalar key itself; the reader refuses one an alias repeats.
+for (const text of malformed.repeated_key) {
+  it(`refuses the repeated key in ${JSON.stringify(text.slice(0, 48))}`, () => {
+    expect(() => nodeFromMarkdown(text)).toThrow(ValidationError);
+    expect(() => nodeFromMarkdown(text)).toThrow(/Map keys must be unique|is repeated/);
+  });
+}
+// PyYAML expands `<<` where `yaml` reads a field: neither reading stands for both.
+for (const text of malformed.merge_key) {
+  it(`refuses the merge key in ${JSON.stringify(text.slice(0, 48))}`, () => {
+    expect(() => nodeFromMarkdown(text)).toThrow(ValidationError);
+    expect(() => nodeFromMarkdown(text)).toThrow(/merge/);
+  });
+}
+it("compares an alias key as the scalar its last earlier anchor names, as toJS reads it", () => {
+  // Python refuses a redefined anchor outright (§13); TypeScript reads one, so the key an
+  // alias stands for is the one at the alias's position, not the anchor's final one.
+  const head = "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n";
+  expect(() => nodeFromMarkdown(`${head}  a: {p: &k x, q: &k y}\n  f: {*k : 1, y: 2}\n---\n`)).toThrow(/is repeated/);
+  const later = nodeFromMarkdown(`${head}  a: {p: &k x}\n  f: {*k : 1, y: 2}\n  b: {q: &k y}\n---\n`);
+  expect(later.facets.f).toEqual({ x: 1, y: 2 });
+});
+it.each(['"<<"', "'<<'", "!!str <<"])("reads %s as an ordinary key and writes it quoted", (key) => {
+  const node = nodeFromMarkdown(`---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ${key}: "<<"\n---\n`);
+  expect(node.facets).toEqual({ f: { "<<": "<<" } });
+  const written = nodeToMarkdown(node);
+  expect(written).toContain('\n    "<<": "<<"\n');
+  expect(nodeFromMarkdown(written).facets).toEqual({ f: { "<<": "<<" } });
+});
 it("parses unquoted and quoted dates identically", () => {
   const a = nodeFromMarkdown("---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: 2026-01-01\n---\n");
   const b = nodeFromMarkdown('---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: "2026-01-01"\n---\n');

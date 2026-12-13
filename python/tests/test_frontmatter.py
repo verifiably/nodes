@@ -137,6 +137,29 @@ def test_wellformed_frontmatter_round_trips(text):
     assert to_canonical(node_from_markdown(node_to_markdown(node))) == to_canonical(node)
 
 
+@pytest.mark.parametrize("text", MALFORMED["repeated_key"], ids=lambda t: t.replace("\n", "|")[:48])
+def test_a_key_repeated_within_a_mapping_is_refused(text):
+    """Refused before the later value replaces the earlier one, however the key is spelled."""
+    with pytest.raises(ValidationError, match="is repeated"):
+        node_from_markdown(text)
+
+
+@pytest.mark.parametrize("text", MALFORMED["merge_key"], ids=lambda t: t.replace("\n", "|")[:48])
+def test_a_merge_key_is_refused(text):
+    """PyYAML expands `<<` where TypeScript reads a field: neither reading stands for both."""
+    with pytest.raises(ValidationError, match="merge"):
+        node_from_markdown(text)
+
+
+@pytest.mark.parametrize("key", ['"<<"', "'<<'", "!!str <<"])
+def test_a_quoted_or_str_tagged_merge_token_is_an_ordinary_key(key):
+    node = node_from_markdown(f'---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    {key}: "<<"\n---\n')
+    assert node.facets == {"f": {"<<": "<<"}}
+    written = node_to_markdown(node)
+    assert "\n    '<<': '<<'\n" in written
+    assert node_from_markdown(written).facets == {"f": {"<<": "<<"}}
+
+
 def test_unquoted_and_quoted_dates_parse_identically():
     a = node_from_markdown("---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: 2026-01-01\n---\n")
     b = node_from_markdown('---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: "2026-01-01"\n---\n')
