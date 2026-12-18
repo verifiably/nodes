@@ -21,8 +21,8 @@ if command -v work-link >/dev/null 2>&1; then
         *) echo "setup: work-link refused environment preparation: $status" >&2; exit 1 ;;
     esac
 else
-    if [ -L python/.venv ] && [ ! -d python/.venv ]; then
-        echo 'setup: python/.venv is a broken symlink and work-link is not on PATH' >&2
+    if [ -L python/.venv ]; then
+        echo 'setup: python/.venv is a symlink and work-link is not on PATH' >&2
         exit 1
     fi
     echo 'setup: work-link not found; preparing local package environments' >&2

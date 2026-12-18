@@ -1,6 +1,9 @@
 #!/bin/sh
 # Run vendored hygiene checks, plus `tasks check` when the tasks CLI is available.
 set -eu
+present() {
+    [ -e "$1" ] || [ -L "$1" ]
+}
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 python3 tools/ops-check
@@ -9,7 +12,7 @@ if command -v tasks >/dev/null 2>&1; then
     tasks check
 else
     config_home=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
-    if [ -f tasks/.config.toml ] || { [ -n "$config_home" ] && [ -f "$config_home/tasks/projects.toml" ]; }; then
+    if present tasks/.config.toml || { [ -n "$config_home" ] && present "$config_home/tasks/projects.toml"; }; then
         echo 'check-hygiene: tasks registry or config is present, but tasks is not on PATH' >&2
         exit 1
     fi

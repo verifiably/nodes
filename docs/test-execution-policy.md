@@ -21,7 +21,7 @@ marks on generated npm output. Installs can replace `node_modules`, so setup rea
 its mark immediately after installation and marks `dist` after building. A link or
 attribute error fails setup. When `work-link` is absent from `PATH`, `just setup`
 falls back to local package environments (`uv sync --frozen`, `npm ci`,
-`npm run build`) with no Dropbox marks, failing if `python/.venv` is a broken symlink.
+`npm run build`) with no Dropbox marks, failing if `python/.venv` is a symlink.
 The TypeScript build preserves its output directory; do not introduce deletion
 without restoring the mark. CI installs each package separately outside Dropbox.
 
@@ -45,7 +45,7 @@ outside contributor's machine:
 
 - Without `work-link` on `PATH`, `just setup` prepares local package environments
   (`uv sync --frozen` in `python/`, `npm ci` and `npm run build` in `ts/`) with no
-  Dropbox marks, refusing only if `python/.venv` is a broken symlink.
+  Dropbox marks, refusing if `python/.venv` is a symlink.
 - Without `tasks` on `PATH` and with no local `tasks` configuration or registry
   (`tasks/.config.toml` or `${XDG_CONFIG_HOME:-$HOME/.config}/tasks/projects.toml`),
   `just check-hygiene` runs `ops-check` and `ops-docs check` and skips `tasks check`

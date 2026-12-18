@@ -60,13 +60,16 @@ class Checkout:
     def __init__(self, tmp: Path):
         self.root = tmp / "checkout"
         self.root.mkdir()
-        for directory in ("python", "ts", "tools", "scripts", ".githooks", "bin", "home", "evidence"):
+        for directory in ("python", "ts", "tools", "scripts", ".githooks", "bin", "just-bin", "home", "evidence"):
             (self.root / directory).mkdir()
         for path in ("justfile", "tools/tt", ".githooks/pre-push", "scripts/setup", "scripts/check-hygiene"):
             if (ROOT / path).exists():
                 shutil.copy(ROOT / path, self.root / path)
+        real_just = shutil.which("just")
+        assert real_just is not None
+        (self.root / "just-bin/just").symlink_to(real_just)
         self.env = {
-            "PATH": f"{self.root / 'bin'}:{Path(shutil.which('just')).parent}:/usr/bin:/bin",
+            "PATH": f"{self.root / 'bin'}:{self.root / 'just-bin'}:/usr/bin:/bin",
             "HOME": str(self.root / "home"),
             "GIT_CONFIG_GLOBAL": str(self.root / "home/gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -193,12 +196,16 @@ def test_setup_falls_back_without_work_link(checkout):
     assert [e[0] for e in checkout.events()] == ["uv", "npm", "npm"]
 
 
-def test_setup_refuses_broken_venv_symlink_without_work_link(checkout):
+@pytest.mark.parametrize("live", [False, True])
+def test_setup_refuses_venv_symlink_without_work_link(checkout, live):
     (checkout.root / "bin/work-link").unlink()
-    (checkout.root / "python/.venv").symlink_to(checkout.root / "missing-venv-target")
+    target = checkout.root / ("store" if live else "missing-venv-target")
+    if live:
+        target.mkdir()
+    (checkout.root / "python/.venv").symlink_to(target)
     result = checkout.just("setup")
     assert result.returncode != 0
-    assert "broken symlink" in result.stderr
+    assert "symlink" in result.stderr
     assert checkout.events() == []
 
 
@@ -218,19 +225,24 @@ def test_hygiene_skips_tasks_check_without_tasks_or_registry(checkout, recipe):
     assert checkout.just(recipe).returncode != 0
 
 
-@pytest.mark.parametrize("marker,xdg", [
-    ("tasks/.config.toml", False),
-    ("home/.config/tasks/projects.toml", False),
-    ("xdg/tasks/projects.toml", True),
+@pytest.mark.parametrize("marker,xdg,broken_symlink", [
+    ("tasks/.config.toml", False, False),
+    ("home/.config/tasks/projects.toml", False, False),
+    ("xdg/tasks/projects.toml", True, False),
+    ("home/.config/tasks/projects.toml", False, True),
 ])
-def test_hygiene_fails_without_tasks_when_config_or_registry_present(checkout, marker, xdg):
+def test_hygiene_fails_without_tasks_when_config_or_registry_present(checkout, marker, xdg, broken_symlink):
+    checkout.policy()
     (checkout.root / "bin/tasks").unlink()
     path = checkout.root / marker
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('prefix = "fixture"\n')
+    if broken_symlink:
+        path.symlink_to(checkout.root / "missing-registry.toml")
+    else:
+        path.write_text('prefix = "fixture"\n')
     if xdg:
         checkout.env["XDG_CONFIG_HOME"] = str(checkout.root / "xdg")
-    result = checkout.run("sh", "scripts/check-hygiene")
+    result = checkout.just("check-hygiene")
     assert result.returncode != 0
     assert "tasks is not on PATH" in result.stderr
     assert [e[0] for e in checkout.events()] == ["ops-check", "ops-docs"]
