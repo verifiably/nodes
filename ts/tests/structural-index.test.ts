@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CollisionError, RefError } from "../src/errors.js";
 import { makeNode } from "../src/node.js";
 import { relatesTo } from "../src/relations.js";
-import { MEMBERSHIP } from "../src/shapes.js";
-import { Index } from "../src/structural-index.js";
+import { EDGES, KEYS, MEMBERSHIP, ORDER } from "../src/shapes.js";
+import { Index, type OutRef } from "../src/structural-index.js";
 
 function node(id: string, kind: string, extra: Record<string, unknown> = {}) {
   return makeNode({ id, kind, title: id, ...extra });
@@ -93,6 +93,166 @@ describe("Index — upsert & remove", () => {
     expect(idx.byUid.has(target.uid)).toBe(false);
     expect((idx.inRefs.get("topic:t") ?? []).some((r) => r.sourceUid === referrer.uid)).toBe(true);
   });
+
+  function canonicalAttrs(attrs: Record<string, unknown>): string {
+    const sorted: Record<string, unknown> = {};
+    for (const k of Object.keys(attrs).sort()) sorted[k] = attrs[k];
+    return JSON.stringify(sorted);
+  }
+
+  function relationSignature(o: OutRef): string | null {
+    const rel = o.relation;
+    if (rel === undefined) return null;
+    return JSON.stringify([rel.source, rel.predicate, rel.target, rel.directed, rel.weight, canonicalAttrs(rel.attrs)]);
+  }
+
+  function outRefKey(o: OutRef): string {
+    return JSON.stringify([o.ref, o.role, relationSignature(o)]);
+  }
+
+  function normalize(index: Index): unknown {
+    const byUid: Record<string, unknown> = {};
+    for (const [uid, e] of index.byUid) {
+      byUid[uid] = [e.id, e.kind, [...e.deprecatedIds].sort(), e.outRefs.map(outRefKey).sort()];
+    }
+    const inRefs: Record<string, string[]> = {};
+    for (const [ref, rows] of index.inRefs) {
+      inRefs[ref] = rows
+        .map((r) => JSON.stringify([r.sourceUid, r.outRef.ref, r.outRef.role, relationSignature(r.outRef)]))
+        .sort();
+    }
+    return {
+      byUid,
+      idToUid: Object.fromEntries(index.idToUid),
+      deprecatedToUid: Object.fromEntries(index.deprecatedToUid),
+      inRefs,
+    };
+  }
+
+  function dropEdgeCaseNodes() {
+    const subject = makeNode({
+      id: "graph:s",
+      kind: "graph",
+      title: "S",
+      deprecatedIds: ["graph:s-old"],
+      relations: [
+        relatesTo("graph:s", "graph:s"),
+        relatesTo("graph:s", "topic:shared"),
+        { source: "graph:s", predicate: "cites", target: "topic:shared" },
+        relatesTo("graph:s", "topic:only"),
+      ],
+      facets: {
+        [MEMBERSHIP]: { members: ["graph:s", "topic:shared", "topic:shared", "topic:only"] },
+        [EDGES]: {
+          edges: [
+            { source: "graph:s", predicate: "to", target: "topic:shared" },
+            { source: "topic:shared", predicate: "to", target: "topic:only" },
+          ],
+        },
+        [ORDER]: { order: ["topic:shared", "topic:only"] },
+        [KEYS]: { keys: { self: "graph:s", shared: "topic:shared", only: "topic:only" } },
+      },
+    });
+    const referrer = makeNode({
+      id: "topic:r",
+      kind: "topic",
+      title: "R",
+      relations: [
+        relatesTo("topic:r", "graph:s"),
+        relatesTo("topic:r", "graph:s-old"),
+        relatesTo("topic:r", "topic:shared"),
+      ],
+    });
+    const shared = node("topic:shared", "topic");
+    const only = node("topic:only", "topic");
+    const solo = makeNode({
+      id: "topic:solo",
+      kind: "topic",
+      title: "Solo",
+      relations: [relatesTo("topic:solo", "topic:solo")],
+    });
+    const u1 = makeNode({
+      id: "topic:u1",
+      kind: "topic",
+      title: "U1",
+      relations: [relatesTo("topic:u1", "topic:u2")],
+    });
+    const u2 = node("topic:u2", "topic");
+    return { subject, referrer, shared, only, solo, u1, u2 };
+  }
+
+  it.each([false, true])(
+    "remove drops targeted refs while preserving surviving inbound refs and unrelated buckets (afterRestore=%s)",
+    (afterRestore) => {
+      const { subject, referrer, shared, only, solo, u1, u2 } = dropEdgeCaseNodes();
+      let idx = Index.build([subject, referrer, shared, only, solo, u1, u2]);
+      if (afterRestore) idx = Index.fromDict(idx.toDict());
+
+      const unrelatedBucket = idx.inRefs.get("topic:u2");
+      expect(unrelatedBucket).toBeDefined();
+      const unrelatedSnapshot = [...(unrelatedBucket ?? [])];
+
+      idx.remove(subject.uid);
+      idx.remove(solo.uid);
+
+      expect(idx.byUid.has(subject.uid)).toBe(false);
+      expect(idx.resolveUid("graph:s")).toBeNull();
+      expect(idx.resolveUid("graph:s-old")).toBeNull();
+      expect(idx.inRefs.has("topic:only")).toBe(false);
+      expect(idx.inRefs.has("topic:solo")).toBe(false);
+
+      expect((idx.inRefs.get("graph:s") ?? []).map((r) => [r.sourceUid, r.outRef.role])).toEqual([
+        [referrer.uid, "relation_target"],
+      ]);
+      expect((idx.inRefs.get("graph:s-old") ?? []).map((r) => [r.sourceUid, r.outRef.role])).toEqual([
+        [referrer.uid, "relation_target"],
+      ]);
+      expect((idx.inRefs.get("topic:shared") ?? []).map((r) => [r.sourceUid, r.outRef.role])).toEqual([
+        [referrer.uid, "relation_target"],
+      ]);
+      expect(idx.inRefs.get("topic:u2")).toBe(unrelatedBucket);
+      expect(idx.inRefs.get("topic:u2")).toEqual(unrelatedSnapshot);
+      expect(normalize(idx)).toEqual(normalize(Index.build([referrer, shared, only, u1, u2])));
+    },
+  );
+
+  it.each([false, true])(
+    "upsert replacement drops targeted refs while preserving surviving inbound refs and unrelated buckets (afterRestore=%s)",
+    (afterRestore) => {
+      const { subject, referrer, shared, only, solo, u1, u2 } = dropEdgeCaseNodes();
+      let idx = Index.build([subject, referrer, shared, only, solo, u1, u2]);
+      if (afterRestore) idx = Index.fromDict(idx.toDict());
+
+      const unrelatedBucket = idx.inRefs.get("topic:u2");
+      expect(unrelatedBucket).toBeDefined();
+      const unrelatedSnapshot = [...(unrelatedBucket ?? [])];
+
+      const replacement = makeNode({
+        id: "graph:s",
+        kind: "graph",
+        title: "S replaced",
+        uid: subject.uid,
+        deprecatedIds: ["graph:s-old"],
+        relations: [relatesTo("graph:s", "topic:new")],
+      });
+      idx.upsert(replacement);
+
+      expect(idx.resolveUid("graph:s-old")).toBe(subject.uid);
+      expect(idx.inRefs.has("topic:only")).toBe(false);
+      expect((idx.inRefs.get("graph:s") ?? []).map((r) => `${r.sourceUid}:${r.outRef.role}`).sort()).toEqual(
+        [`${referrer.uid}:relation_target`, `${subject.uid}:relation_source`].sort(),
+      );
+      expect((idx.inRefs.get("topic:shared") ?? []).map((r) => [r.sourceUid, r.outRef.role])).toEqual([
+        [referrer.uid, "relation_target"],
+      ]);
+      expect((idx.inRefs.get("topic:new") ?? []).map((r) => [r.sourceUid, r.outRef.role])).toEqual([
+        [subject.uid, "relation_target"],
+      ]);
+      expect(idx.inRefs.get("topic:u2")).toBe(unrelatedBucket);
+      expect(idx.inRefs.get("topic:u2")).toEqual(unrelatedSnapshot);
+      expect(normalize(idx)).toEqual(normalize(Index.build([replacement, referrer, shared, only, solo, u1, u2])));
+    },
+  );
 });
 
 describe("Index — graph queries", () => {

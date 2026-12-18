@@ -11,6 +11,7 @@ from nodes.core.shapes import EDGES as _EDGES
 from nodes.core.shapes import KEYS as _KEYS
 from nodes.core.shapes import MEMBERSHIP as _MEMBERSHIP
 from nodes.core.shapes import ORDER as _ORDER
+from tests.test_index_rebuild_equivalence import _normalize
 
 
 def test_build_and_resolve_live_id():
@@ -264,3 +265,127 @@ def test_malformed_membership_facet_contributes_no_member_refs():
     idx = Index.build([weird])
     assert idx.members_of(weird.uid) == set()
     assert idx.dangling_members() == []
+
+
+def _drop_edge_case_nodes() -> tuple[Node, Node, Node, Node, Node, Node, Node]:
+    subject = Node(
+        id="graph:s",
+        kind="graph",
+        title="S",
+        deprecated_ids=["graph:s-old"],
+        relations=[
+            relates_to("graph:s", "graph:s"),
+            relates_to("graph:s", "topic:shared"),
+            Relation(source="graph:s", predicate="cites", target="topic:shared"),
+            relates_to("graph:s", "topic:only"),
+        ],
+        facets={
+            _MEMBERSHIP: {"members": ["graph:s", "topic:shared", "topic:shared", "topic:only"]},
+            _EDGES: {
+                "edges": [
+                    {"source": "graph:s", "predicate": "to", "target": "topic:shared"},
+                    {"source": "topic:shared", "predicate": "to", "target": "topic:only"},
+                ]
+            },
+            _ORDER: {"order": ["topic:shared", "topic:only"]},
+            _KEYS: {"keys": {"self": "graph:s", "shared": "topic:shared", "only": "topic:only"}},
+        },
+    )
+    referrer = Node(
+        id="topic:r",
+        kind="topic",
+        title="R",
+        relations=[
+            relates_to("topic:r", "graph:s"),
+            relates_to("topic:r", "graph:s-old"),
+            relates_to("topic:r", "topic:shared"),
+        ],
+    )
+    shared = Node(id="topic:shared", kind="topic", title="Shared")
+    only = Node(id="topic:only", kind="topic", title="Only")
+    solo = Node(
+        id="topic:solo",
+        kind="topic",
+        title="Solo",
+        relations=[relates_to("topic:solo", "topic:solo")],
+    )
+    u1 = Node(
+        id="topic:u1",
+        kind="topic",
+        title="U1",
+        relations=[relates_to("topic:u1", "topic:u2")],
+    )
+    u2 = Node(id="topic:u2", kind="topic", title="U2")
+    return subject, referrer, shared, only, solo, u1, u2
+
+
+@pytest.mark.parametrize("after_restore", [False, True])
+def test_remove_targeted_drop_preserves_surviving_and_unrelated_buckets(after_restore: bool):
+    subject, referrer, shared, only, solo, u1, u2 = _drop_edge_case_nodes()
+    idx = Index.build([subject, referrer, shared, only, solo, u1, u2])
+    if after_restore:
+        idx = Index.from_dict(idx.to_dict())
+
+    unrelated_bucket = idx.in_refs["topic:u2"]
+    unrelated_snapshot = list(unrelated_bucket)
+
+    idx.remove(subject.uid)
+    idx.remove(solo.uid)
+
+    assert subject.uid not in idx.by_uid
+    assert idx.resolve_uid("graph:s") is None
+    assert idx.resolve_uid("graph:s-old") is None
+    assert "topic:only" not in idx.in_refs
+    assert "topic:solo" not in idx.in_refs
+
+    assert [(r.source_uid, r.out_ref.role) for r in idx.in_refs["graph:s"]] == [
+        (referrer.uid, "relation_target"),
+    ]
+    assert [(r.source_uid, r.out_ref.role) for r in idx.in_refs["graph:s-old"]] == [
+        (referrer.uid, "relation_target"),
+    ]
+    assert [(r.source_uid, r.out_ref.role) for r in idx.in_refs["topic:shared"]] == [
+        (referrer.uid, "relation_target"),
+    ]
+    assert idx.in_refs["topic:u2"] is unrelated_bucket
+    assert idx.in_refs["topic:u2"] == unrelated_snapshot
+    assert _normalize(idx) == _normalize(Index.build([referrer, shared, only, u1, u2]))
+
+
+@pytest.mark.parametrize("after_restore", [False, True])
+def test_upsert_replacement_targeted_drop_preserves_surviving_and_unrelated_buckets(after_restore: bool):
+    subject, referrer, shared, only, solo, u1, u2 = _drop_edge_case_nodes()
+    idx = Index.build([subject, referrer, shared, only, solo, u1, u2])
+    if after_restore:
+        idx = Index.from_dict(idx.to_dict())
+
+    unrelated_bucket = idx.in_refs["topic:u2"]
+    unrelated_snapshot = list(unrelated_bucket)
+
+    replacement = Node(
+        id="graph:s",
+        kind="graph",
+        title="S replaced",
+        uid=subject.uid,
+        deprecated_ids=["graph:s-old"],
+        relations=[relates_to("graph:s", "topic:new")],
+    )
+    idx.upsert(replacement)
+
+    assert idx.resolve_uid("graph:s-old") == subject.uid
+    assert "topic:only" not in idx.in_refs
+    assert sorted((r.source_uid, r.out_ref.role) for r in idx.in_refs["graph:s"]) == sorted(
+        [
+            (referrer.uid, "relation_target"),
+            (subject.uid, "relation_source"),
+        ]
+    )
+    assert [(r.source_uid, r.out_ref.role) for r in idx.in_refs["topic:shared"]] == [
+        (referrer.uid, "relation_target"),
+    ]
+    assert [(r.source_uid, r.out_ref.role) for r in idx.in_refs["topic:new"]] == [
+        (subject.uid, "relation_target"),
+    ]
+    assert idx.in_refs["topic:u2"] is unrelated_bucket
+    assert idx.in_refs["topic:u2"] == unrelated_snapshot
+    assert _normalize(idx) == _normalize(Index.build([replacement, referrer, shared, only, solo, u1, u2]))

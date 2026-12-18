@@ -232,13 +232,7 @@ class Index:
             deprecated_ids=frozenset(node.deprecated_ids),
             out_refs=_extract_out_refs(node),
         )
-        self.by_uid[node.uid] = entry
-        self._path_uids.setdefault(path_collision_key(entry.id), set()).add(entry.uid)
-        self.id_to_uid[node.id] = node.uid
-        for dep in node.deprecated_ids:
-            self.deprecated_to_uid[dep] = node.uid
-        for oref in entry.out_refs:
-            self.in_refs.setdefault(oref.ref, []).append(InRef(source_uid=node.uid, out_ref=oref))
+        self._insert_entry(entry)
 
     def to_dict(self) -> dict:
         entries = []
@@ -338,17 +332,20 @@ class Index:
                     raise ValueError(
                         f"structural snapshot: identity claim {claim!r} already in use by uid {owner!r}"
                     )
-            idx.by_uid[uid] = entry
-            idx._path_uids.setdefault(path_collision_key(entry.id), set()).add(entry.uid)
-            idx.id_to_uid[entry.id] = uid
-            for dep in entry.deprecated_ids:
-                idx.deprecated_to_uid[dep] = uid
-            for oref in out_refs:
-                idx.in_refs.setdefault(oref.ref, []).append(InRef(source_uid=uid, out_ref=oref))
+            idx._insert_entry(entry)
         return idx
 
     def remove(self, uid: str) -> None:
         self._drop(uid)
+
+    def _insert_entry(self, entry: IndexEntry) -> None:
+        self.by_uid[entry.uid] = entry
+        self._path_uids.setdefault(path_collision_key(entry.id), set()).add(entry.uid)
+        self.id_to_uid[entry.id] = entry.uid
+        for dep in entry.deprecated_ids:
+            self.deprecated_to_uid[dep] = entry.uid
+        for oref in entry.out_refs:
+            self.in_refs.setdefault(oref.ref, []).append(InRef(source_uid=entry.uid, out_ref=oref))
 
     def _drop(self, uid: str) -> None:
         entry = self.by_uid.pop(uid, None)
@@ -364,7 +361,10 @@ class Index:
         for dep in entry.deprecated_ids:
             if self.deprecated_to_uid.get(dep) == uid:
                 del self.deprecated_to_uid[dep]
-        for ref, rows in list(self.in_refs.items()):
+        for ref in {oref.ref for oref in entry.out_refs}:
+            rows = self.in_refs.get(ref)
+            if rows is None:
+                continue
             kept = [r for r in rows if r.source_uid != uid]
             if kept:
                 self.in_refs[ref] = kept

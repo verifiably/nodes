@@ -237,15 +237,7 @@ export class Index {
       deprecatedIds: new Set(node.deprecatedIds),
       outRefs: extractOutRefs(node),
     };
-    this.byUid.set(node.uid, entry);
-    this.claimPath(entry);
-    this.idToUid.set(node.id, node.uid);
-    for (const dep of node.deprecatedIds) this.deprecatedToUid.set(dep, node.uid);
-    for (const oref of entry.outRefs) {
-      const rows = this.inRefs.get(oref.ref) ?? [];
-      rows.push({ sourceUid: node.uid, outRef: oref });
-      this.inRefs.set(oref.ref, rows);
-    }
+    this.insertEntry(entry);
   }
 
   toDict(): {
@@ -347,15 +339,7 @@ export class Index {
           );
         }
       }
-      idx.byUid.set(uid, entry);
-      idx.claimPath(entry);
-      idx.idToUid.set(entry.id, uid);
-      for (const dep of entry.deprecatedIds) idx.deprecatedToUid.set(dep, uid);
-      for (const oref of outRefs) {
-        const rows = idx.inRefs.get(oref.ref) ?? [];
-        rows.push({ sourceUid: uid, outRef: oref });
-        idx.inRefs.set(oref.ref, rows);
-      }
+      idx.insertEntry(entry);
     }
     return idx;
   }
@@ -364,11 +348,19 @@ export class Index {
     this.drop(uid);
   }
 
-  private claimPath(entry: IndexEntry): void {
+  private insertEntry(entry: IndexEntry): void {
+    this.byUid.set(entry.uid, entry);
     const key = pathCollisionKey(entry.id);
     const bucket = this.pathUids.get(key) ?? new Set<string>();
     bucket.add(entry.uid);
     this.pathUids.set(key, bucket);
+    this.idToUid.set(entry.id, entry.uid);
+    for (const dep of entry.deprecatedIds) this.deprecatedToUid.set(dep, entry.uid);
+    for (const oref of entry.outRefs) {
+      const rows = this.inRefs.get(oref.ref) ?? [];
+      rows.push({ sourceUid: entry.uid, outRef: oref });
+      this.inRefs.set(oref.ref, rows);
+    }
   }
 
   private drop(uid: string): void {
@@ -386,7 +378,9 @@ export class Index {
     // Drop only the refs THIS node contributed as a source. Inbound refs that other
     // (surviving) nodes contributed pointing at this node's ids must persist — they
     // are still on disk and become dangling.
-    for (const [ref, rows] of [...this.inRefs.entries()]) {
+    for (const ref of new Set(entry.outRefs.map((o) => o.ref))) {
+      const rows = this.inRefs.get(ref);
+      if (rows === undefined) continue;
       const kept = rows.filter((r) => r.sourceUid !== uid);
       if (kept.length > 0) this.inRefs.set(ref, kept);
       else this.inRefs.delete(ref);
