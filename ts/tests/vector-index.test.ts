@@ -180,7 +180,7 @@ describe("VectorIndex lifecycle", () => {
     const b = node("topic:b", "b");
     const emb = new TableEmbedder(
       new Map<string, Vector>([
-        [embedText(a), [3e200, 4e200]],
+        [embedText(a), [-3e200, -4e200]],
         [embedText(b), [1e200, 1e200]],
       ]),
     );
@@ -188,12 +188,12 @@ describe("VectorIndex lifecycle", () => {
     const invSqrt2 = 1 / Math.SQRT2;
     const va = idx.vectors.get(a.uid) as Vector;
     const vb = idx.vectors.get(b.uid) as Vector;
-    expect(va[0]).toBeCloseTo(0.6, 12);
-    expect(va[1]).toBeCloseTo(0.8, 12);
+    expect(va[0]).toBeCloseTo(-0.6, 12);
+    expect(va[1]).toBeCloseTo(-0.8, 12);
     expect(vb[0]).toBeCloseTo(invSqrt2, 12);
     expect(vb[1]).toBeCloseTo(invSqrt2, 12);
     const reloaded = VectorIndex.fromDict(idx.toDict());
-    expect((reloaded.vectors.get(a.uid) as Vector)[0]).toBeCloseTo(0.6, 12);
+    expect((reloaded.vectors.get(a.uid) as Vector)[0]).toBeCloseTo(-0.6, 12);
     expect((reloaded.vectors.get(b.uid) as Vector)[0]).toBeCloseTo(invSqrt2, 12);
   });
 
@@ -206,7 +206,7 @@ describe("VectorIndex lifecycle", () => {
       new Map<string, Vector>([
         [embedText(a), [3e-200, 4e-200]],
         [embedText(b), [1e-200, 1e-200]],
-        [embedText(c), [1e-320, 0]],
+        [embedText(c), [-1e-320, 0]],
       ]),
     );
     const idx = VectorIndex.build([a, b, c], emb, cache);
@@ -218,7 +218,7 @@ describe("VectorIndex lifecycle", () => {
     expect(va[1]).toBeCloseTo(0.8, 12);
     expect(vb[0]).toBeCloseTo(invSqrt2, 12);
     expect(vb[1]).toBeCloseTo(invSqrt2, 12);
-    expect(vc[0]).toBeCloseTo(1, 12);
+    expect(vc[0]).toBeCloseTo(-1, 12);
     expect(vc[1]).toBeCloseTo(0, 12);
     const reloaded = VectorIndex.fromDict(idx.toDict());
     expect((reloaded.vectors.get(a.uid) as Vector)[0]).toBeCloseTo(0.6, 12);
