@@ -209,3 +209,83 @@ def test_rename_rejects_taken_target(tmp_path):
     c.add(Node(id="topic:b", kind="topic", title="B"))
     with pytest.raises(CollisionError):
         c.rename("topic:a", "topic:b")
+
+
+def test_rename_touches_only_renamed_node_and_distinct_referrers(tmp_path):
+    from nodes.core.registry import KindSpec, Registry
+    from nodes.core.relations import Relation
+
+    class NoScanDict(dict):
+        def __iter__(self):
+            raise AssertionError("rename scanned an index map")
+
+        items = keys = values = __iter__
+
+    validated: list[str] = []
+    reg = Registry()
+    for kind in ("topic", "note"):
+        reg.register(KindSpec(name=kind, invariants=[lambda node: validated.append(node.id)]))
+
+    c = Corpus(tmp_path, registry=reg)
+    c.add(Node(id="topic:old", uid="0000", kind="topic", title="Old"))
+    c.add(
+        Node(
+            id="note:r2",
+            uid="0002",
+            kind="note",
+            title="R2",
+            relations=[relates_to("note:r2", "topic:old")],
+        )
+    )
+    c.add(
+        Node(
+            id="note:r1",
+            uid="0001",
+            kind="note",
+            title="R1",
+            relations=[
+                relates_to("note:r1", "topic:old"),
+                Relation(source="note:r1", predicate="cites", target="topic:old"),
+            ],
+        )
+    )
+    for i in range(5):
+        rels = [relates_to(f"topic:u{i}", f"topic:u{i - 1}")] if i > 0 else []
+        c.add(Node(id=f"topic:u{i}", uid=f"u{i}", kind="topic", title=f"unrelated{i}", relations=rels))
+
+    validated.clear()
+    reads: list[str] = []
+    orig_read = c.store.read_file
+
+    def tracked_read(node_id: str) -> Node:
+        reads.append(node_id)
+        return orig_read(node_id)
+
+    c.store.read_file = tracked_read  # type: ignore[method-assign]
+
+    plan_ops: list[tuple[str, str]] = []
+    orig_execute = c.executor.execute
+
+    def tracked_execute(plan) -> None:
+        plan_ops.extend((op.op, op.path) for op in plan)
+        orig_execute(plan)
+
+    c.executor.execute = tracked_execute  # type: ignore[method-assign]
+    c.index.by_uid = NoScanDict(c.index.by_uid)
+    c.index.in_refs = NoScanDict(c.index.in_refs)
+    c.search_index.postings = NoScanDict(c.search_index.postings)
+
+    c.rename("topic:old", "topic:new")
+
+    assert reads == ["topic:old", "note:r1", "note:r2"]
+    assert validated == ["topic:new", "note:r1", "note:r2"]
+    assert plan_ops == [
+        ("create", "topic/new.md"),
+        ("delete", "topic/old.md"),
+        ("replace", "note/r1.md"),
+        ("replace", "note/r2.md"),
+    ]
+    assert c.get("topic:new").deprecated_ids == ["topic:old"]
+    assert [r.target for r in c.get("note:r1").relations] == ["topic:new", "topic:new"]
+    assert [r.target for r in c.get("note:r2").relations] == ["topic:new"]
+    assert [h.id for h in c.search("unrelated0")] == ["topic:u0"]

@@ -305,6 +305,76 @@ describe("Corpus — rename", () => {
     c.add(n("topic:b", "topic"));
     expect(() => c.rename("topic:a", "topic:b")).toThrow(CollisionError);
   });
+
+  it("touches only the renamed node and its distinct referrers without scanning corpus maps", () => {
+    const validated: string[] = [];
+    const reg = new Registry();
+    for (const kind of ["topic", "note"]) {
+      reg.register({ name: kind, invariants: [(node) => validated.push(node.id)] });
+    }
+
+    const c = new Corpus(root, reg);
+    c.add(makeNode({ id: "topic:old", uid: "0000", kind: "topic", title: "Old" }));
+    c.add(
+      makeNode({
+        id: "note:r2",
+        uid: "0002",
+        kind: "note",
+        title: "R2",
+        relations: [relatesTo("note:r2", "topic:old")],
+      }),
+    );
+    c.add(
+      makeNode({
+        id: "note:r1",
+        uid: "0001",
+        kind: "note",
+        title: "R1",
+        relations: [relatesTo("note:r1", "topic:old"), { source: "note:r1", predicate: "cites", target: "topic:old" }],
+      }),
+    );
+    for (let i = 0; i < 5; i++) {
+      const relations = i > 0 ? [relatesTo(`topic:u${i}`, `topic:u${i - 1}`)] : [];
+      c.add(makeNode({ id: `topic:u${i}`, uid: `u${i}`, kind: "topic", title: `unrelated${i}`, relations }));
+    }
+
+    validated.length = 0;
+    const reads: string[] = [];
+    const origRead = c.store.readFile.bind(c.store);
+    c.store.readFile = (id: string) => {
+      reads.push(id);
+      return origRead(id);
+    };
+
+    const planOps: Array<[string, string]> = [];
+    const origExecute = c.executor.execute.bind(c.executor);
+    c.executor.execute = (plan) => {
+      for (const op of plan) planOps.push([op.op, op.path]);
+      origExecute(plan);
+    };
+
+    const forbidScan = () => {
+      throw new Error("rename scanned an index map");
+    };
+    for (const map of [c.index.byUid, c.index.inRefs, c.searchIndex.postings]) {
+      Object.assign(map, { [Symbol.iterator]: forbidScan, entries: forbidScan, keys: forbidScan, values: forbidScan });
+    }
+
+    c.rename("topic:old", "topic:new");
+
+    expect(reads).toEqual(["topic:old", "note:r1", "note:r2"]);
+    expect(validated).toEqual(["topic:new", "note:r1", "note:r2"]);
+    expect(planOps).toEqual([
+      ["create", "topic/new.md"],
+      ["delete", "topic/old.md"],
+      ["replace", "note/r1.md"],
+      ["replace", "note/r2.md"],
+    ]);
+    expect(c.get("topic:new").deprecatedIds).toEqual(["topic:old"]);
+    expect(c.get("note:r1").relations.map((r) => r.target)).toEqual(["topic:new", "topic:new"]);
+    expect(c.get("note:r2").relations.map((r) => r.target)).toEqual(["topic:new"]);
+    expect(c.search("unrelated0").map((h) => h.id)).toEqual(["topic:u0"]);
+  });
 });
 
 describe("Corpus — registry validation (built-in shapes)", () => {

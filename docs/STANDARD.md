@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 4.0 of the portable `nodes`
+Type: standard; document types 1. This is version 4.1 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -127,7 +127,18 @@ from outside, against a scratch copy of the installed package, never this tree.
   operation updates `id`, sets `kind` from the new id, appends `old_id` to
   `deprecated_ids` (once), and rewrites every position holding `old_id` — in the renamed
   node and in every referrer the reverse index names (relation `source`/`target`,
-  membership members, `edges`/`order`/`keys` form-facet refs). Cost MUST be O(degree).
+  membership members, `edges`/`order`/`keys` form-facet refs). Rename cost MUST remain
+  independent of total corpus size and search vocabulary size: the operation MUST read,
+  rewrite, validate, write, and re-index only the touched set — the renamed node and
+  the `r` distinct referrers `old_id`'s reverse-index bucket names (at most `r + 1`
+  files and `r + 2` write-plan operations) — and MUST NOT scan unrelated nodes, the
+  full search vocabulary, or unrelated entries in shared reverse-index buckets.
+  Referrer discovery walks `old_id`'s inbound references (`O(d_in)`), deterministic
+  plan ordering sorts the `r` distinct referrer uids in ascending Unicode code-point
+  order (`O(r log r)` uid comparisons), and per-node parsing, rewriting, serialization,
+  index updates (structural, search, and similarity), and any configured registry
+  validation or embedding work scale with each touched node's own content, tokens, and
+  references rather than with corpus size.
   `uid` never changes; a stale ref still resolves through `deprecated_ids`.
 - **Rename preparation and crash state.** All rewrites are prepared in memory; with a
   registry (§6) every node that will be written is validated before anything is written.
@@ -669,3 +680,9 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   as a string and expanded `!!merge`. Both per-language snapshot schema versions advance
   so files a snapshot admitted are read again (§10). Writers already quoted a `<<`
   string.
+- **4.1 — 2026-12-18:** minor (backward-compatible relaxation of a normative cost
+  clause; no format, validation, or tier-2 change): replaces the bare `Cost MUST be
+  O(degree)` sentence in §3 with the corpus-size-independent touched-set cost model
+  that accounts for required `O(r log r)` uid code-point sorting and per-touched-node
+  document, token, and reference work, while forbidding scans over unrelated nodes,
+  the full search vocabulary, or unrelated entries in shared reverse-index buckets.
