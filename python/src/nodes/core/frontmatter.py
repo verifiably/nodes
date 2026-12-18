@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Hashable
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 import yaml
@@ -10,7 +10,21 @@ from pydantic import ValidationError as PydanticValidationError
 # libyaml is the parse floor's scanner (STANDARD §4.2): a PyYAML built without it fails
 # here, at import, not on the first parse.
 from yaml import CSafeLoader
-from yaml.nodes import MappingNode
+from yaml.nodes import MappingNode, ScalarNode
+from yaml.nodes import Node as Node_
+from yaml.tokens import (
+    AliasToken,
+    AnchorToken,
+    FlowEntryToken,
+    FlowMappingEndToken,
+    FlowMappingStartToken,
+    FlowSequenceEndToken,
+    FlowSequenceStartToken,
+    KeyToken,
+    ScalarToken,
+    TagToken,
+    ValueToken,
+)
 
 from nodes.core.errors import ValidationError
 from nodes.core.node import Node, NodeMetadata
@@ -18,13 +32,40 @@ from nodes.core.relations import RELATES_TO, Relation, relates_to
 
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-# libyaml skips U+FEFF at the start of any line; PyYAML's own reader and TypeScript's
-# `yaml` do not, so the parse floor refuses it there (STANDARD §4.2).
-_LINE_START_BOM = re.compile("(?:^|\n)\ufeff")
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
+# Raw characters the two languages' parsers read differently (STANDARD §4.2). Both
+# writers escape them in a double-quoted string.
+_CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\ufffe\uffff]")
 
-_MERGE_TAG = "tag:yaml.org,2002:merge"
+# Refused on the source text, before parsing: each pattern with its reason. The text is
+# searched with a line feed put before it, so a leading `\n` finds the start of any line.
+_REFUSED_SOURCE = (
+    # libyaml skips U+FEFF at the start of any line; TypeScript's `yaml` does not.
+    (re.compile("\n\ufeff"), "a frontmatter line begins with U+FEFF"),
+    (_CONTROL, "a raw control character or line separator is not allowed; escape it in double quotes"),
+    (re.compile("\r(?!\n)"), "a carriage return without a line feed is not allowed"),
+    (re.compile("\n *\t"), "a tab in a line's leading whitespace is not allowed"),
+    (
+        re.compile(r"\n(?:%|(?:---|\.\.\.)(?:[ \t\r\n]|$))"),
+        "a directive or document marker is not allowed inside the frontmatter",
+    ),
+)
+
+_YAML_TAG = "tag:yaml.org,2002:"
+# The plain scalars YAML 1.1 (PyYAML) and YAML 1.2 (TypeScript's `yaml`) read as the same
+# null, boolean or number.
+_SHARED_SCALAR = re.compile(
+    r"~?|null|Null|NULL|true|True|TRUE|false|False|FALSE"
+    r"|(?P<int>[-+]?(?:0|[1-9][0-9]*)|0x[0-9a-fA-F]+)"
+    r"|[-+]?[0-9]+\.[0-9]*(?:[eE][-+][0-9]+)?|\.[0-9]+(?:[eE][-+][0-9]+)?"
+    r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"
+)
+# Numbers only YAML 1.2 reads; PyYAML reads them as strings. Any other number, boolean or
+# timestamp outside `_SHARED_SCALAR` is one PyYAML resolves itself.
+_YAML_12_NUMBER = re.compile(r"0o[0-7]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+_YAML_12_TAG = "tag:verifiably,2026:yaml-1.2-number"
+_MAX_INTEGER = 2**53 - 1
 
 
 def _malformed(message: str) -> ValidationError:
@@ -32,18 +73,29 @@ def _malformed(message: str) -> ValidationError:
 
 
 class _StrictLoader(CSafeLoader):
-    """`CSafeLoader` with each mapping's keys checked before the mapping is merged or
-    built (STANDARD §4.2). A merge key is refused, so nothing is merged, and a repeated
-    key is refused before a later value can replace an earlier one. A subclass, so the
-    loader other code uses is unchanged."""
+    """`CSafeLoader` that reads an unquoted date or timestamp as the string written, and
+    refuses the other plain scalars TypeScript's `yaml` reads as another value, the merge
+    key, and a key repeated within a mapping (STANDARD §4.2). A subclass, so the loader
+    other code uses is unchanged."""
+
+    def resolve(self, kind: type[Node_], value: str | None, implicit: Any) -> str:
+        tag = super().resolve(kind, value, implicit)
+        if kind is not ScalarNode or tag == f"{_YAML_TAG}str":
+            return tag
+        assert value is not None  # a scalar node always has a value
+        if tag == f"{_YAML_TAG}merge":
+            raise _malformed("a plain << (the YAML merge key) is not allowed")
+        if tag == f"{_YAML_TAG}timestamp":
+            return f"{_YAML_TAG}str"  # as TypeScript reads it, and as `projection.v1` holds it
+        shared = _SHARED_SCALAR.fullmatch(value)
+        if shared is None:
+            raise _ambiguous(value)
+        if shared["int"] and abs(int(value, 16 if "x" in value else 10)) > _MAX_INTEGER:
+            raise _ambiguous(value)
+        return tag
 
     def construct_mapping(self, node: MappingNode, deep: bool = False) -> dict[Hashable, Any]:
         if isinstance(node, MappingNode):
-            if any(key_node.tag == _MERGE_TAG for key_node, _ in node.value):
-                raise _malformed("a plain << or !!merge (the YAML merge tag) is not allowed")
-            # With no merge key, flattening only reads a `=` key (PyYAML's value tag) as a
-            # string, which the construction below would do anyway.
-            self.flatten_mapping(node)
             seen: set[Hashable] = set()
             for key_node, _ in node.value:
                 key = self.construct_object(key_node, deep=deep)
@@ -53,6 +105,76 @@ class _StrictLoader(CSafeLoader):
                         raise _malformed(f"mapping key {key!r} is repeated (line {key_node.start_mark.line + 1})")
                     seen.add(key)
         return super().construct_mapping(node, deep=deep)
+
+
+class _PortableDumper(yaml.SafeDumper):
+    """`SafeDumper` whose strings read back as strings in both languages."""
+
+    def represent_portable_str(self, data: str) -> ScalarNode:
+        # PyYAML would write a raw NEL, LS or PS inside single quotes.
+        return self.represent_scalar(f"{_YAML_TAG}str", data, style='"' if _CONTROL.search(data) else None)
+
+
+_PortableDumper.add_representer(str, _PortableDumper.represent_portable_str)
+# The loader refuses a plain scalar with this tag, and the dumper quotes a string that
+# would resolve to it.
+for _schema in (_StrictLoader, _PortableDumper):
+    _schema.add_implicit_resolver(_YAML_12_TAG, re.compile(f"^(?:{_YAML_12_NUMBER.pattern})$"), list("-+.0123456789"))
+
+
+def _ambiguous(value: str) -> ValidationError:
+    return _malformed(f"the plain scalar {value!r} reads differently across YAML versions; quote it, or respell it")
+
+
+# Where one of the tokens `_refuse_unportable_tokens` refuses may stand: a tag, an anchor
+# or alias name run into another character, a `#` run into a token, a block scalar header
+# with an indentation digit, a flow scalar opening with `?` or `:`. Plain anchors do not match, so ordinary documents scan once.
+_MAYBE_UNPORTABLE_TOKEN = re.compile(
+    r"!(?<![^\s\[{,:]!)|[&*][0-9A-Za-z_-]+[^\s,\]}0-9A-Za-z_-]|[|>][-+]?(?:[1-9]|#)|[\"'\[\]{},]#"
+    r"|[\s\[{,][?:][^\s,\[\]{}]"
+)
+_BLOCK_HEADER = re.compile(r"[|>][-+1-9]*")
+_BLANKS = re.compile(r"[ \r\n]*")
+_SPACES_LINE = re.compile(r"\n +\r?\n")
+_FLOW_TOKENS = (FlowSequenceStartToken, FlowSequenceEndToken, FlowMappingStartToken, FlowMappingEndToken, FlowEntryToken)
+
+
+def _refuse_unportable_tokens(source: str) -> None:
+    """Refuse the tokens libyaml accepts and TypeScript's `yaml` refuses or reads
+    differently: every explicit tag but `!!str`, an anchor or alias name run into the next
+    token, a comment run into the token before it, a block scalar with an indentation
+    indicator whose last line is spaces, which `yaml` drops, and a flow scalar opening with
+    `?` or `:`, where libyaml splits off the indicator."""
+    json_key = False  # whether a `:` may touch its value, as in `{"a":1}`
+    for token in yaml.scan(source, Loader=CSafeLoader):
+        end = token.end_mark.index
+        if isinstance(token, TagToken):
+            if "".join(part or "" for part in token.value) not in ("!!str", f"{_YAML_TAG}str"):
+                raise _malformed("the only explicit tag allowed is !!str")
+        elif isinstance(token, (AnchorToken, AliasToken)):
+            if source[end : end + 1].strip() not in ("", ",", "]", "}"):
+                raise _malformed(f"the anchor or alias name {token.value!r} must end at whitespace")
+        elif isinstance(token, ScalarToken) and token.style in ("|", ">"):
+            header = _BLOCK_HEADER.match(source, token.start_mark.index)
+            assert header is not None  # the token starts at its header
+            blanks = _BLANKS.match(source, len(source[:end].rstrip(" \r\n")))
+            assert blanks is not None  # it matches the empty string
+            if any(c.isdigit() for c in header[0]) and _SPACES_LINE.search(blanks[0]):
+                raise _malformed("a block scalar with an indentation indicator ends in a line of spaces")
+            end = header.end()
+        elif isinstance(token, (KeyToken, ValueToken)):
+            # An implicit key's token is empty; a block indicator is followed by a space.
+            touching = end > token.start_mark.index and source[end : end + 1].strip() not in ("", ",", "[", "]", "{", "}")
+            if touching and not json_key:
+                raise _malformed("a plain scalar in a flow collection begins with : or ?; quote it")
+            continue
+        json_key = isinstance(token, (FlowSequenceEndToken, FlowMappingEndToken)) or (
+            isinstance(token, ScalarToken) and not token.plain
+        )
+        if not (isinstance(token, _FLOW_TOKENS) or isinstance(token, ScalarToken) and not token.plain):
+            continue
+        if source[end : end + 1] == "#":
+            raise _malformed("a comment needs a space before its #")
 
 
 def split_frontmatter(text: str) -> tuple[dict, str]:
@@ -69,21 +191,25 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
     idx = rest.find(sep)
     if idx == -1:
         return {}, text
-    source = rest[:idx]
-    if _LINE_START_BOM.search(source):
-        raise _malformed("a frontmatter line begins with U+FEFF")
+    # The line break before the closing `---` ends the last line (STANDARD §4.2).
+    source = rest[: idx + len(nl)]
+    lines = f"\n{source}"
+    for pattern, reason in _REFUSED_SOURCE:
+        if pattern.search(lines):
+            raise _malformed(reason)
     try:
+        if _MAYBE_UNPORTABLE_TOKEN.search(source):
+            _refuse_unportable_tokens(source)
         # libyaml refuses every surrogate code point, raw or escaped (STANDARD §4.2); a
-        # raw one surfaces as UnicodeEncodeError. PyYAML's timestamp constructor raises a
-        # bare ValueError for an impossible date. Both are ValueErrors.
+        # raw one surfaces as UnicodeEncodeError, a ValueError.
         fm = yaml.load(source, Loader=_StrictLoader)
-    except (yaml.YAMLError, ValueError) as exc:
+        if fm is None:
+            fm = {}
+        if not isinstance(fm, dict):
+            raise _malformed("frontmatter must be a mapping")
+        _require_string_keys(fm)
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:
         raise ValidationError(f"invalid frontmatter YAML: {exc}") from exc
-    if fm is None:
-        fm = {}
-    if not isinstance(fm, dict):
-        raise _malformed("frontmatter must be a mapping")
-    _require_string_keys(fm)
     return fm, rest[idx + len(sep):]
 
 
@@ -129,11 +255,7 @@ def _optional_list(fm: dict, name: str, element: type, label: str) -> list:
 
 
 def _date_field(name: str, value: object) -> date:
-    # The one conversion at the boundary: YAML's unquoted date scalar or the ISO string.
-    if isinstance(value, datetime):
-        raise _malformed(f"{name!r} must be a calendar date, not a timestamp")
-    if isinstance(value, date):
-        return value
+    # The one conversion at the boundary, from the ISO string.
     if isinstance(value, str) and _DATE_RE.match(value):
         try:
             return date.fromisoformat(value)
@@ -224,19 +346,25 @@ def _is_plain_relatesto(rel: Relation, node_id: str) -> bool:
     )
 
 
-def _refuse_surrogates(value: object) -> None:
-    """The reader refuses every surrogate code point (STANDARD §4.2); PyYAML would emit
-    one as a `\\u` escape, writing a file no kernel reads back."""
+def _refuse_unreadable(value: object) -> None:
+    """Refuse a value the readers would refuse or change (STANDARD §4.2), which PyYAML
+    would write: a surrogate as an escape, a date unquoted, an integer past 2^53-1."""
     if isinstance(value, str):
         if _SURROGATE.search(value):
             raise ValidationError("node cannot be written: a string holds a surrogate code point")
     elif isinstance(value, dict):
         for key, item in value.items():
-            _refuse_surrogates(key)
-            _refuse_surrogates(item)
-    elif isinstance(value, list):
+            if not isinstance(key, str):
+                raise ValidationError(f"node cannot be written: mapping key {key!r} is not a string")
+            _refuse_unreadable(key)
+            _refuse_unreadable(item)
+    elif isinstance(value, (list, tuple)):
         for item in value:
-            _refuse_surrogates(item)
+            _refuse_unreadable(item)
+    elif isinstance(value, int) and abs(value) > _MAX_INTEGER:
+        raise ValidationError(f"node cannot be written: the integer {value} is beyond 2^53-1")
+    elif value is not None and not isinstance(value, (int, float)):
+        raise ValidationError(f"node cannot be written: {value!r} is not a frontmatter value")
 
 
 def node_to_markdown(node: Node) -> str:
@@ -257,8 +385,8 @@ def node_to_markdown(node: Node) -> str:
         fm["facets"] = node.facets
     if node.deprecated_ids:
         fm["deprecated_ids"] = node.deprecated_ids
-    _refuse_surrogates(fm)
-    # safe_dump ends the mapping with one newline, which the closing rule reuses; any
+    _refuse_unreadable({name: value for name, value in fm.items() if name not in ("created", "updated")})
+    # The dumper ends the mapping with one newline, which the closing rule reuses; any
     # wider strip would reach into the last value (a trailing U+00A0 or U+3000).
-    yaml_text = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
+    yaml_text = yaml.dump(fm, Dumper=_PortableDumper, sort_keys=False, allow_unicode=True)
     return f"---\n{yaml_text}---\n{node.body}"

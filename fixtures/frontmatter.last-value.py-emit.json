@@ -148,5 +148,155 @@
     "position": "title",
     "value": "T \n",
     "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T \\n\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "t\u2028",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"t\\L\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "Tt\u2028",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"Tt\\L\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "t\u2029",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"t\\P\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "Tt\u2029",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"Tt\\P\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "a\u0085b",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\Nb\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "Ta\u0085b",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"Ta\\Nb\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "\u007f",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\x7F\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T\u007f",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T\\x7F\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "\ufffe",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\uFFFE\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T\ufffe",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T\\uFFFE\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "a\rb",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\rb\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "Ta\rb",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"Ta\\rb\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "\u0001",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\x01\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T\u0001",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T\\x01\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "1e3",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: '1e3'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T1e3",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T1e3\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "08",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: '08'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T08",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T08\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "0o17",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: '0o17'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T0o17",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T0o17\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "-.5",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: '-.5'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T-.5",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T-.5\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "1e-7",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: '1e-7'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T1e-7",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T1e-7\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "a\n   \nb",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\n   \\nb\"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "Ta\n   \nb",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"Ta\\n   \\nb\"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "  \n  ",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"  \\n  \"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T  \n  ",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T  \\n  \"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": "\n   ",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\n   \"\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T\n   ",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T\\n   \"\n---\n"
   }
 ]
