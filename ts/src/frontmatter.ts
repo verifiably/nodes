@@ -128,12 +128,28 @@ function dropsSpacesLine(node: YamlNode, source: string): boolean {
   return /\n +\r?\n/.test(blanks);
 }
 
-/** Refuse what only a node's source token shows: a surrogate escape, a flow plain scalar
- * opening with `:` or `?`, and a tab after a block indicator. */
+/** An escaped line break (its backslash not itself escaped) before a blank line: libyaml
+ * keeps the blank line's break, `yaml` folds it to a space. */
+const ESCAPED_BREAK_BEFORE_BLANK = /(?<!\\)(?:\\\\)*\\\r?\n *\r?\n/;
+
+/** `yaml` ends a quoted scalar at a line indented too little, and takes an escaped quote
+ * just before that line for the closing one, dropping the rest. */
+const unclosed = (): ValidationError => malformed("a quoted scalar has no closing quote on an indented line");
+
+/** Refuse what only a node's source token shows: a surrogate escape, an escaped line break
+ * before a blank line, a quoted scalar cut short, a flow plain scalar opening with `:` or
+ * `?`, and a tab after a block indicator. */
 function checkSourceToken(token: CST.Token): void {
   switch (token.type) {
     case "double-quoted-scalar":
       if (escapesSurrogate(token.source)) throw malformed("a string escapes a surrogate code point");
+      if (ESCAPED_BREAK_BEFORE_BLANK.test(token.source)) {
+        throw malformed("an escaped line break is followed by a blank line");
+      }
+      if (/(?<!\\)(?:\\\\)*\\"$/.test(token.source)) throw unclosed();
+      return;
+    case "single-quoted-scalar":
+      if (/(?<!')(?:'')+$/.test(token.source.slice(1))) throw unclosed();
       return;
     case "flow-collection":
       for (const { key, value } of token.items) {
@@ -146,7 +162,11 @@ function checkSourceToken(token: CST.Token): void {
       return;
     case "block-seq":
     case "block-map":
-      for (const { start, sep = [] } of token.items) {
+      for (const { start, sep = [], value } of token.items) {
+        // `yaml` drops a sequence that follows an explicit key without a `:`.
+        if (token.type === "block-map" && value && !sep.some((t) => t.type === "map-value-ind")) {
+          throw malformed("a mapping value needs a : before it");
+        }
         const explicit = start.some((t) => t.type === "explicit-key-ind");
         if (tabAfterIndicator(start, true) || tabAfterIndicator(sep, explicit)) {
           throw malformed("a tab after a block indicator (-, ? or :) is not allowed");

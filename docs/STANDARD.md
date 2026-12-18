@@ -278,6 +278,8 @@ preserved verbatim). Top-level fields:
     non-string is malformed, for example `yes`, `on`, `010`, `08`, `1_000`, `1:30`,
     `0b1`, `0o17`, `1e3`, `-.5`, `9007199254740992` and `=`. Every remaining plain scalar
     is a string.
+  - *Double-quoted scalars.* An escaped line break (a `\` ending its line) is not followed
+    by a blank line.
   - *Flow collections.* A plain scalar beginning with `:` or `?` inside one is malformed.
   - *Block scalars.* One whose header gives an indentation digit does not end in a line
     of spaces.
@@ -640,10 +642,12 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 - Some YAML that writers never emit is still read by one language and refused by the
   other. Only Python reads a quoted scalar, flow collection or block scalar whose
   continuation is indented no further than its parent key, a plain `-` alone in a flow
-  collection, and a block scalar whose leading blank lines are indented further than a
-  comment below it. Only TypeScript reads a flow key whose `:` touches the next bracket
-  or comma (`{a:}`), an anchor after a quoted flow key, a key whose `:` stands on a later
-  line, and text run into a quoted `?` key. Where both read a document, they read the
+  collection, a block scalar whose leading blank lines are indented further than a
+  comment below it, and `!!str` alone before a block key's `:`. Only TypeScript reads a
+  flow key whose `:` touches the next bracket or comma (`{a:}`), `!!str` with no scalar in
+  a flow collection (`[!!str]`), an anchor or tag after a quoted flow key, an anchor
+  before a `?`, a key whose `:` stands on a later line, and text run into a quoted `?`
+  key. Where both read a document, they read the
   same values. The differential fuzzing behind this list samples the syntax; it does not
   prove the list complete.
 - Nesting tens of thousands of levels deep crashes Python's libyaml composer instead of
@@ -724,12 +728,13 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   whitespace and after block indicators, unspaced comments, directives and document
   markers (4.0 read a `%YAML 1.1` prologue), anchor names and redefined anchors, every
   explicit tag but `!!str`, plain scalars that YAML 1.1 and 1.2 resolve differently, a
-  `version` written with a fraction, and two flow and block scalar forms. Two readings
-  change in Python: an unquoted date or timestamp in a facet is the string written, as
-  TypeScript read it, where Python built a date object `projection.v1` refuses; and a
-  block scalar ending the frontmatter keeps the newline Python dropped (`|+` likewise in
-  TypeScript). Every violation now raises `ValidationError`, where Python let `KeyError`
-  and `AttributeError` through. Writers emit only what both read: TypeScript writes
-  exponent numbers as `1.0e-7` and quotes strings with space-only lines, Python quotes
-  strings such as `1e3` and `08`, and both escape the refused characters and refuse a
-  value neither reads back. Both per-language snapshot schema versions advance (§10).
+  `version` written with a fraction, and one form each of double-quoted, flow and block
+  scalar. Two readings change in Python: an unquoted date or timestamp in a facet is the
+  string written, as TypeScript read it, where Python built a date object
+  `projection.v1` refuses; and a block scalar ending the frontmatter keeps the newline
+  Python dropped (`|+` likewise in TypeScript). Every violation now raises
+  `ValidationError`, where Python let `KeyError` and `AttributeError` through. Writers
+  emit only what both read: TypeScript writes exponent numbers as `1.0e-7` and quotes
+  strings with space-only lines, Python quotes strings such as `1e3` and `08`, and both
+  escape the refused characters and refuse a value neither reads back. Both per-language
+  snapshot schema versions advance (§10).

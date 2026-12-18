@@ -129,6 +129,15 @@ for (const [reason, texts] of Object.entries(malformed.refused_by_rule)) {
     expect(() => nodeFromMarkdown(text)).toThrow(reason);
   });
 }
+// `yaml` closes a quoted scalar at an escaped quote when the next line is not indented, and
+// reads the rest as a comment; Python reads the whole scalar (§13).
+it.each([
+  ["single", "x: '''\n# b'"],
+  ["double", 'x: "\\"\n# b"'],
+])("refuses a %s-quoted scalar yaml closes at an escaped quote", (_, scalar) => {
+  const text = `---\n${scalar}\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n`;
+  expect(() => nodeFromMarkdown(text)).toThrow(/closing quote/);
+});
 it.each(malformed.values)("reads the pinned value of $text", ({ text, f }) => {
   const node = nodeFromMarkdown(text);
   expect(node.facets.f).toEqual(f);

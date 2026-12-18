@@ -76,7 +76,8 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {:a}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? &a [*a]\n    : 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {&a [*a]}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    [b]: 1\n---\n"
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    [b]: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? b\n    - 1\n    z: 2\n---\n"
   ],
   "accepted": [
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\nbody\n",
@@ -256,7 +257,16 @@
       "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a, ?b]\n---\n",
       "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {?a: 1}\n---\n",
       "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {!!str :a}\n---\n",
-      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [&a :b]\n---\n"
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [&a :b]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [?\u00a0a]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a, ?\u3000b]\n---\n"
+    ],
+    "escaped line break": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n    \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n       \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\\\\\\n    \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? \"a\\\n    \n      b\"\n---\n",
+      "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: \"a\\\r\n    \r\n      b\"\r\n---\r\n"
     ]
   },
   "values": [
@@ -581,6 +591,14 @@
           "?d",
           ":e"
         ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n      b\"\n    y: \"a\\\\\n    \n      b\"\n    z: \"a\\n\\\n      \\  b\"\n---\n",
+      "f": {
+        "x": "ab",
+        "y": "a\\\nb",
+        "z": "a\n  b"
       }
     }
   ]

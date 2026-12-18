@@ -30,6 +30,7 @@ from nodes.core.errors import ValidationError
 from nodes.core.node import Node, NodeMetadata
 from nodes.core.relations import RELATES_TO, Relation, relates_to
 
+__all__ = ["node_from_bytes", "node_from_markdown", "node_to_markdown", "split_frontmatter"]
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _SURROGATE = re.compile("[\ud800-\udfff]")
@@ -128,11 +129,15 @@ def _ambiguous(value: str) -> ValidationError:
 
 # Where one of the tokens `_refuse_unportable_tokens` refuses may stand: a tag, an anchor
 # or alias name run into another character, a `#` run into a token, a block scalar header
-# with an indentation digit, a flow scalar opening with `?` or `:`. Plain anchors do not match, so ordinary documents scan once.
+# with an indentation digit, a flow scalar opening with `?` or `:`, an escaped line break
+# before a blank line. Plain anchors do not match, so ordinary documents scan once.
+# Whitespace is spelled out: `\s` also matches U+00A0 and others YAML reads as text.
 _MAYBE_UNPORTABLE_TOKEN = re.compile(
-    r"!(?<![^\s\[{,:]!)|[&*][0-9A-Za-z_-]+[^\s,\]}0-9A-Za-z_-]|[|>][-+]?(?:[1-9]|#)|[\"'\[\]{},]#"
-    r"|[\s\[{,][?:][^\s,\[\]{}]"
+    r"!(?<![^ \t\r\n\[{,:]!)|[&*][0-9A-Za-z_-]+[^ \t\r\n,\]}0-9A-Za-z_-]|[|>][-+]?(?:[1-9]|#)|[\"'\[\]{},]#"
+    r"|[ \t\r\n\[{,][?:][^ \t\r\n,\[\]{}]|\\\r?\n *\r?\n"
 )
+# The backslash is itself unescaped: an even run before it is escaped backslashes.
+_ESCAPED_BREAK_BEFORE_BLANK = re.compile(r"(?<!\\)(?:\\\\)*\\\r?\n *\r?\n")
 _BLOCK_HEADER = re.compile(r"[|>][-+1-9]*")
 _BLANKS = re.compile(r"[ \r\n]*")
 _SPACES_LINE = re.compile(r"\n +\r?\n")
@@ -143,8 +148,9 @@ def _refuse_unportable_tokens(source: str) -> None:
     """Refuse the tokens libyaml accepts and TypeScript's `yaml` refuses or reads
     differently: every explicit tag but `!!str`, an anchor or alias name run into the next
     token, a comment run into the token before it, a block scalar with an indentation
-    indicator whose last line is spaces, which `yaml` drops, and a flow scalar opening with
-    `?` or `:`, where libyaml splits off the indicator."""
+    indicator whose last line is spaces, which `yaml` drops, a flow scalar opening with
+    `?` or `:`, where libyaml splits off the indicator, and an escaped line break before a
+    blank line, which `yaml` folds to a space."""
     json_key = False  # whether a `:` may touch its value, as in `{"a":1}`
     for token in yaml.scan(source, Loader=CSafeLoader):
         end = token.end_mark.index
@@ -152,7 +158,7 @@ def _refuse_unportable_tokens(source: str) -> None:
             if "".join(part or "" for part in token.value) not in ("!!str", f"{_YAML_TAG}str"):
                 raise _malformed("the only explicit tag allowed is !!str")
         elif isinstance(token, (AnchorToken, AliasToken)):
-            if source[end : end + 1].strip() not in ("", ",", "]", "}"):
+            if source[end : end + 1].strip(" \t\r\n") not in ("", ",", "]", "}"):
                 raise _malformed(f"the anchor or alias name {token.value!r} must end at whitespace")
         elif isinstance(token, ScalarToken) and token.style in ("|", ">"):
             header = _BLOCK_HEADER.match(source, token.start_mark.index)
@@ -162,9 +168,12 @@ def _refuse_unportable_tokens(source: str) -> None:
             if any(c.isdigit() for c in header[0]) and _SPACES_LINE.search(blanks[0]):
                 raise _malformed("a block scalar with an indentation indicator ends in a line of spaces")
             end = header.end()
+        elif isinstance(token, ScalarToken) and token.style == '"':
+            if _ESCAPED_BREAK_BEFORE_BLANK.search(source, token.start_mark.index, end):
+                raise _malformed("an escaped line break is followed by a blank line")
         elif isinstance(token, (KeyToken, ValueToken)):
             # An implicit key's token is empty; a block indicator is followed by a space.
-            touching = end > token.start_mark.index and source[end : end + 1].strip() not in ("", ",", "[", "]", "{", "}")
+            touching = end > token.start_mark.index and source[end : end + 1].strip(" \t\r\n") not in ("", ",", "[", "]", "{", "}")
             if touching and not json_key:
                 raise _malformed("a plain scalar in a flow collection begins with : or ?; quote it")
             continue
