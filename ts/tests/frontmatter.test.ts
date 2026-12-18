@@ -93,7 +93,8 @@ const malformed = JSON.parse(
   accepted: string[];
   repeated_key: string[];
   merge_key: string[];
-  literal_merge_token: { text: string; f: Record<string, unknown> }[];
+  refused_by_rule: Record<string, string[]>;
+  values: { text: string; f: Record<string, unknown> }[];
 };
 
 for (const text of malformed.rejected) {
@@ -122,21 +123,26 @@ for (const text of malformed.merge_key) {
     expect(() => nodeFromMarkdown(text)).toThrow(/merge/);
   });
 }
-it("compares an alias key as the scalar its last earlier anchor names, as toJS reads it", () => {
-  // Python refuses a redefined anchor outright (§13); TypeScript reads one, so the key an
-  // alias stands for is the one at the alias's position, not the anchor's final one.
-  const head = "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n";
-  expect(() => nodeFromMarkdown(`${head}  a: {p: &k x, q: &k y}\n  f: {*k : 1, y: 2}\n---\n`)).toThrow(/is repeated/);
-  const later = nodeFromMarkdown(`${head}  a: {p: &k x}\n  f: {*k : 1, y: 2}\n  b: {q: &k y}\n---\n`);
-  expect(later.facets.f).toEqual({ x: 1, y: 2 });
-});
-// Under `%YAML 1.1` `yaml` merges an unquoted `<<` key whatever its tag; both readers
-// read an explicitly string-tagged one as the field `<<`.
-for (const { text, f } of malformed.literal_merge_token) {
-  it(`reads the merge token in ${JSON.stringify(text.slice(0, 60))} as the field it names`, () => {
-    expect(nodeFromMarkdown(text).facets.f).toEqual(f);
+for (const [reason, texts] of Object.entries(malformed.refused_by_rule)) {
+  it.each(texts)(`refuses %j as a ${reason}`, (text) => {
+    expect(() => nodeFromMarkdown(text)).toThrow(ValidationError);
+    expect(() => nodeFromMarkdown(text)).toThrow(reason);
   });
 }
+// `yaml` closes a quoted scalar at an escaped quote when the next line is not indented, and
+// reads the rest as a comment; Python reads the whole scalar (§13).
+it.each([
+  ["single", "x: '''\n# b'"],
+  ["double", 'x: "\\"\n# b"'],
+])("refuses a %s-quoted scalar yaml closes at an escaped quote", (_, scalar) => {
+  const text = `---\n${scalar}\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n`;
+  expect(() => nodeFromMarkdown(text)).toThrow(/closing quote/);
+});
+it.each(malformed.values)("reads the pinned value of $text", ({ text, f }) => {
+  const node = nodeFromMarkdown(text);
+  expect(node.facets.f).toEqual(f);
+  expect(nodeFromMarkdown(nodeToMarkdown(node)).facets).toEqual(node.facets);
+});
 it.each(['"<<"', "'<<'", "!!str <<"])("reads %s as an ordinary key and writes it quoted", (key) => {
   const node = nodeFromMarkdown(`---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ${key}: "<<"\n---\n`);
   expect(node.facets).toEqual({ f: { "<<": "<<" } });
@@ -180,6 +186,10 @@ it.each([
   expect(frontmatter.split("\n").filter((line) => /^[ ]*\t/.test(line))).toEqual([]);
   expect(nodeFromMarkdown(text).facets.f.x).toBe(value);
 });
+it.each([new Date(0), 1n, new Map(), new Uint8Array(1)])("refuses to write %o, which no reader reads back", (value) => {
+  const node = makeNode({ id: "k:a", kind: "k", title: "T", facets: { f: { x: [value] } } });
+  expect(() => nodeToMarkdown(node)).toThrow(/cannot be written/);
+});
 
 const FIXTURES = fileURLToPath(new URL("../../fixtures/", import.meta.url));
 const readFixture = (name: string): unknown => JSON.parse(readFileSync(`${FIXTURES}${name}`, "utf-8"));
@@ -213,9 +223,16 @@ const emission = (): LastValueEntry[] =>
     })),
   );
 
+it.each([" ", "\n"])("reads a block scalar holding a long run of %j in linear time", (blank) => {
+  const run = blank.repeat(200_000);
+  const text = `---\nid: k:a\nuid: u\nkind: k\ntitle: |2-\n  T\n${run}  y\n---\n`;
+  const start = performance.now();
+  expect(nodeFromMarkdown(text).title).toBe(`T\n${run}y`);
+  expect(performance.now() - start).toBeLessThan(2000);
+});
+
 describe("the value ending the frontmatter", () => {
-  // LS and PS round-trip within one language only: the two parsers read them differently (§13).
-  it.each([...LAST_VALUES, "t ", "t "])("round-trips %j", (value) => {
+  it.each(LAST_VALUES)("round-trips %j", (value) => {
     for (const [position, node] of lastValueNodes(value)) {
       expect(lastValue(nodeFromMarkdown(nodeToMarkdown(node)), position)).toBe(lastValue(node, position));
     }

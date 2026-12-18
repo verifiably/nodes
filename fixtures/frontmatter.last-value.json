@@ -14,6 +14,22 @@
     "a\n\u3000\n",
     "x\n\u00a0",
     "\n",
-    " \n"
+    " \n",
+    "t\u2028",
+    "t\u2029",
+    "a\u0085b",
+    "\u007f",
+    "\ufffe",
+    "a\rb",
+    "\u0001",
+    "1e3",
+    "08",
+    "0o17",
+    "-.5",
+    "1e-7",
+    "a\n   \nb",
+    "  \n  ",
+    "\n   ",
+    " word word word word word word word word word word word word word word word word word word word word word word end\n\nSecond paragraph."
   ]
 }

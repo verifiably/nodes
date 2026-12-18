@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 4.1 of the portable `nodes`
+Type: standard; document types 1. This is version 5.0 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -221,39 +221,75 @@ preserved verbatim). Top-level fields:
 - `facets` — optional nested map keyed by facet name.
 - `deprecated_ids` — optional list of previous ids.
 - **Parse floor.** A document is decoded as UTF-8 fatally, BOM preserved, and
-  begins with `---` at byte zero. Within the frontmatter, a tab may stand where a space
-  may between two tokens on a line or at its end (after a mapping `:` or a flow
-  indicator, before a trailing comment); a tab in a line's leading whitespace, on a
-  whitespace-only line, or after a `-`, `?` or explicit-value `:` indicator is unsettled
-  (§13), and writers never put one there. No line begins with U+FEFF, and no
-  frontmatter string, key or value, holds a surrogate code point, whether raw, escaped
+  begins with `---` at byte zero. The line break before the closing `---` ends the
+  frontmatter's last line, so a `|` block scalar there keeps its final newline. No line
+  begins with U+FEFF, and no frontmatter string, key or value, holds a surrogate code point, whether raw, escaped
   alone, or escaped as a pair such as `"\uD83D\uDE00"` (a non-BMP character is written
   literally or as a `\U` escape); writers refuse a node whose frontmatter would hold
   one. Writers keep the frontmatter's last value whole: the closing `---` reuses the
   emitter's final line break and nothing else is stripped, and a last string ending in
-  LF (U+000A) is written quoted, never as a `|` or `|+` block scalar, so the closing
-  rule cannot take a line break that belongs to the value. The frontmatter is a mapping. `id`, `uid`, `kind`,
-  `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
+  LF (U+000A) is written quoted, never as a `|` or `|+` block scalar, whose
+  final line break readers before 5.0 could drop. The frontmatter is a mapping. `id`,
+  `uid`, `kind`, `title` are strings. `related`, `relations`, `deprecated_ids` are absent or lists —
   `null` is malformed — of strings, mappings, strings respectively. `facets` is absent
   or a mapping of mappings. Every mapping key, at any depth, is a string; a cyclic
   alias is malformed. No mapping repeats a key: two keys that read as the same value,
   however quoted or escaped or reached through an alias, are malformed even when their
   values agree; a key reused in another mapping and an alias shared between branches
-  stay legal. The YAML merge tag is malformed wherever it stands, as a key or a value:
-  a plain `<<`, a `<<` under the non-specific `!` tag, and any `!!merge` node (Python
-  would merge where TypeScript reads a field). A quoted `"<<"` or `!!str <<` is an
-  ordinary string, which writers quote (the string-scalar rule below). `null` for a
+  stay legal. A plain `<<`, the YAML merge key, is malformed as a key or a value (Python
+  would merge where TypeScript reads a field); a quoted `"<<"` or `!!str <<` is an
+  ordinary string, which writers quote (the writer rule below). `null` for a
   named optional top-level field is malformed — only absence defaults; payload
-  interiors (facets, relation `attrs`) are unconstrained. `version` is an integer; a relation's `directed` is a boolean, `weight` a number or
-  `null`, `attrs` a mapping. `created` / `updated` are calendar dates, as the ISO
-  string or the date scalar YAML yields for the unquoted spelling — the boundary's only
-  conversion. Nothing is coerced. Every violation raises `ValidationError`, the only
-  error the parse floor raises.
+  interiors (facets, relation `attrs`) are constrained only by the YAML subset below.
+  `version` is an integer, written without a fraction; a relation's `directed` is a
+  boolean, `weight` a number or `null`, `attrs` a mapping. `created` / `updated` are
+  calendar dates, quoted or unquoted — the boundary's only conversion. Nothing is
+  coerced. Every violation raises `ValidationError`, the only error the parse floor
+  raises.
 
-- **String scalars.** Writers MUST quote any string whose plain spelling Python's
-  YAML 1.1 loader would resolve to an implicit tag other than string. This applies
-  to mapping keys and values at every depth, including strings such as `yes`, `010`,
-  `1_000`, `2026-06-26`, and `2026-06-26T14:10:00Z`.
+- **YAML subset.** Python parses YAML 1.1 (PyYAML over libyaml) and TypeScript YAML 1.2
+  (`yaml`). Where the two read a spelling as different values, or only one reads it, the
+  parse floor refuses it rather than choose a reading, except as stated. The rules hold
+  at every depth, for keys and values:
+  - *Characters.* A raw C0 control other than tab, LF and CR, DEL, a C1 control (NEL
+    included), U+2028, U+2029, U+FFFE or U+FFFF is malformed anywhere, a comment
+    included, as is a CR not followed by LF. Written as an escape in a double-quoted
+    string, each is an ordinary character.
+  - *Tabs.* A tab in a line's leading whitespace is malformed, on a blank line and inside
+    a block scalar too, as is one after a block `-`, `?` or explicit-value `:` indicator.
+    Elsewhere a tab may stand where a space may between two tokens or at a line's end.
+  - *Comments.* A `#` needs a space before it: after a quoted scalar, a flow bracket or
+    comma, or a block scalar header, `#` with none is malformed.
+  - *One document.* A directive (a line beginning with `%`) or a document marker (a line
+    beginning with `---` or `...` and then whitespace or nothing) is malformed.
+  - *Anchors.* An anchor name is ASCII letters, digits, `_` and `-`; a name ends at
+    whitespace, `,`, `]` or `}`; no anchor is defined twice.
+  - *Tags.* The only explicit tag is `!!str` (or its verbatim form), on a scalar. Every
+    other tag is malformed: local, the non-specific `!`, and the other core tags.
+  - *Dates.* An unquoted date or timestamp is the string written. Neither language
+    builds a date object from one.
+  - *Other plain scalars.* These read as a value other than a string: null (`~`, `null`,
+    `Null`, `NULL`, or nothing); a boolean (`true`, `True`, `TRUE`, `false`, `False`,
+    `FALSE`); an integer (`0` or digits with no leading zero, with an optional sign, or
+    unsigned `0x` hexadecimal) within ±(2^53 − 1); a number with a digit, a point and an
+    optional exponent whose sign is written (`1.5`, `1.0e-7`), where one beginning with
+    the point takes no sign; and `.inf` (signed or not) and `.nan` in their three cases.
+    Any other plain scalar that YAML 1.1 or the YAML 1.2 core schema resolves to a
+    non-string is malformed, for example `yes`, `on`, `010`, `08`, `1_000`, `1:30`,
+    `0b1`, `0o17`, `1e3`, `-.5`, `9007199254740992` and `=`. Every remaining plain scalar
+    is a string.
+  - *Double-quoted scalars.* An escaped line break (a `\` ending its line) is not followed
+    by a blank line.
+  - *Flow collections.* A plain scalar beginning with `:` or `?` inside one is malformed.
+  - *Block scalars.* One whose header gives an indentation digit does not end in a line
+    of spaces.
+- **Writers emit what both languages read.** They MUST quote every string whose plain
+  spelling either schema resolves to something else, or that is a date or timestamp, and
+  escape in double quotes every character the rule above refuses raw. A number is written
+  in a form listed above (`1.0e-7`, never `1e-7`). A value no form represents is refused
+  with `ValidationError`: a surrogate, an integer beyond ±(2^53 − 1), a date object, or
+  any other value that is not a string, number, boolean, null, list or string-keyed
+  mapping.
 
 ### 4.3 Serialized relation forms
 
@@ -528,7 +564,7 @@ The cross-language ranking contract is the 6-decimal, round-half-up score key
   corpus rebuilds cold; schema versions are per language. A change that makes the parse
   floor refuse documents it accepted changes them too, since an unchanged file is never
   read again under the same version: the 2.0 parse floor did, and so did 4.0's key rules
-  (§4.2).
+  and 5.0's YAML subset (§4.2).
 
 ## 11. Conformance fixtures
 
@@ -578,7 +614,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 | `path-collision.oracle.json` | mapped-path collision admission and reporting: key groups, refused and admitted mutations, `check` findings; logical descriptions only — the well-placed case pair is constructed in-test |
 | `uid.oracle.json` | non-empty opaque uid acceptance (round-trip) and empty-uid rejection |
 | `damaged-corpus/`, `damaged.oracle.json` | collecting-mode findings, accepted members and strict's refusal over one committed damaged tree (parse, placement, uid and id collisions, and a dangling ref into an excluded member), plus single-fault subsets pinning each strict error |
-| `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept, with the texts refused for a repeated key or the merge tag listed apart so each reader's reason is checked, and quoted or string-tagged `<<` keys with the field both read |
+| `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept, with the texts refused for a repeated key, the merge key or a YAML-subset rule listed by reason so each reader's reason is checked, and `values`, texts with the facet value both read |
 | `frontmatter.last-value.json`, `frontmatter.last-value.py-emit.json`, `frontmatter.last-value.ts-emit.json` | the value ending the frontmatter (trailing Unicode whitespace, trailing line breaks), as the last facet value and as a title-last node's title: each language re-emits (regenerate-and-diff), reads its own output back and parses the other's |
 | `frontmatter.ambiguous-scalars.json`, `frontmatter.ambiguous-scalars.ts-emit.md` | YAML-ambiguous string keys and values, including a date-shaped release: TypeScript re-emits the fixture and both readers recover the fixture's types and values |
 | `search.tokenizer.json` | tokenizer freeze |
@@ -603,19 +639,19 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 
 ## 13. Known limitations
 
-- YAML parsers still differ beyond the parse floor's rules (§4.2): raw control and
-  non-characters, NEL/LS/PS and CR-only line breaks, a tab in a line's leading
-  whitespace (block-scalar content, flow continuation lines, before a comment), on a
-  whitespace-only line or after a `-`, `?` or explicit-value `:` indicator, a comment
-  with no space after a block-scalar header, a double-quoted continuation line opening
-  with a tab, anchor names with `.` or `:`, a redefined anchor (Python refuses it),
-  local tags, the non-specific `!` tag (Python resolves `! 12` as an integer,
-  TypeScript as a string), unquoted YAML 1.1 scalars in input (`yes`, `010`,
-  timestamps, see the writer rule in §4.2), and a `|` block scalar ending the
-  frontmatter (Python drops its final newline; writers quote a last string ending in
-  LF). The TypeScript writer also emits space-only lines in a way neither reader
-  recovers. A corpus meant for both languages avoids them.
-
+- Some YAML that writers never emit is still read by one language and refused by the
+  other. Only Python reads a quoted scalar, flow collection or block scalar whose
+  continuation is indented no further than its parent key, a plain `-` alone in a flow
+  collection, a block scalar whose leading blank lines are indented further than a
+  comment below it, and `!!str` alone before a block key's `:`. Only TypeScript reads a
+  flow key whose `:` touches the next bracket or comma (`{a:}`), `!!str` with no scalar in
+  a flow collection (`[!!str]`), an anchor or tag after a quoted flow key, an anchor
+  before a `?`, a key whose `:` stands on a later line, and text run into a quoted `?`
+  key. Where both read a document, they read the
+  same values. The differential fuzzing behind this list samples the syntax; it does not
+  prove the list complete.
+- Nesting tens of thousands of levels deep crashes Python's libyaml composer instead of
+  raising `ValidationError`.
 - No coordination (§7): `DefaultExecutor` serializes nothing, so a deployment using it
   supplies the single writer; a durable executor owns serialization.
 - Graph queries are one-hop and corpus-local (§7); joining corpora, and any traversal
@@ -686,3 +722,20 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   that accounts for required `O(r log r)` uid code-point sorting and per-touched-node
   document, token, and reference work, while forbidding scans over unrelated nodes,
   the full search vocabulary, or unrelated entries in shared reverse-index buckets.
+- **5.0 — 2026-12-18:** major because the parse floor now refuses documents a 4.1 kernel
+  read (§4.2, `frontmatter.malformed.json`). It settles the YAML the two parsers read
+  differently: raw control characters and line separators, bare CR, tabs in leading
+  whitespace and after block indicators, unspaced comments, directives and document
+  markers (4.0 read a `%YAML 1.1` prologue), anchor names and redefined anchors, every
+  explicit tag but `!!str`, plain scalars that YAML 1.1 and 1.2 resolve differently, a
+  `version` written with a fraction, and one form each of double-quoted, flow and block
+  scalar. Two readings change in Python: an unquoted date or timestamp in a facet is the
+  string written, as TypeScript read it, where Python built a date object
+  `projection.v1` refuses; and a block scalar ending the frontmatter keeps the newline
+  Python dropped (`|+` likewise in TypeScript). Every violation now raises
+  `ValidationError`, where Python let `KeyError` and `AttributeError` through. Writers
+  emit only what both read: TypeScript writes exponent numbers as `1.0e-7` and quotes
+  multi-line strings that hold a space-only line or begin with a space (past the line
+  width it folded the latter so that both readers read another value), Python quotes
+  strings such as `1e3` and `08`, and both escape the refused characters and refuse a
+  value neither reads back. Both per-language snapshot schema versions advance (§10).

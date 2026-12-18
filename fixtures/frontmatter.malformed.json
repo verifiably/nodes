@@ -1,6 +1,6 @@
 {
   "rejected": [
-    "﻿---\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n",
+    "\ufeff---\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n",
     "---\nscalar\n---\n",
     "---\n- a\n---\n",
     "---\nid: [\n---\n",
@@ -35,9 +35,49 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: \"\\U0000DE00\"\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"\\uD800\": 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: x\ud800\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n﻿extra: 1\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n﻿# c\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets: !!map [a]\n---\n"
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n\ufeffextra: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n\ufeff# c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets: !!map [a]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x:\n    -\ta\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x:\n    - a\n    -\t- b\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ?\ta\n    : b\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? a\n    :\tb\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |#c\n      a\n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: >-#c\n      a\n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2#c\n      a\n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a.b 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &\u00e9 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a k\n    *a: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {y: &a k, *a: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a 1\n    y: &a 2\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a 1\n    y: &a 2\n    z: *a\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nversion: 2.0\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str [a]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str {a: 1}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!timestamp <<\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a]#c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {a: 1}#c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 'a'#c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\"#c\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [#c\n      a]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a,#c\n      b]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2\n        \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |-2\n        \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: >2+\n        \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2\n        a\n        \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |-2\n        a\n       \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: >2\n        a\n        \n    \n    y: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2\n        a\n        \n---\n",
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: |2\r\n        a\r\n        \r\n---\r\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: 2026-01-01T00:00:00Z\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: 2026-01-01 10:00:00\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [:a]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {:a}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? &a [*a]\n    : 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {&a [*a]}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    [b]: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? b\n    - 1\n    z: 2\n---\n"
   ],
   "accepted": [
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n---\nbody\n",
@@ -55,7 +95,6 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    '<<': 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"<<\"\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    =: 1\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {x: 1}\n  g: {x: 2}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k x\n    *k : 2\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {a: &k x}\n  f: {*k : 1}\n  h: {*k : 2}\n---\n",
@@ -72,7 +111,6 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n\"\\x74itle\": B\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: A\n!!str title: B\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? x\n    : 1\n    x: 2\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    =: 1\n    \"=\": 2\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\n&t title: A\n*t : B\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    &k x: 1\n    *k : 2\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k x\n    x: 1\n    *k : 2\n---\n",
@@ -84,36 +122,484 @@
   ],
   "merge_key": [
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! <<: {x: 1}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! \"<<\": 1\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! <<\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  b: &b {y: 2}\n  f:\n    <<: [*a, *b]\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    <<: *a\n    x: 2\n---\n",
     "---\nbase: &b {id: k:a, uid: u, kind: k, title: T}\n<<: *b\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {<<: {x: 1}}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? <<\n    : {x: 1}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge <<: {x: 1}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge m: {x: 1}\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !<tag:yaml.org,2002:merge> <<: {x: 1}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g:\n    &m <<: {y: 1}\n  f:\n    *m : {x: 1}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    y: &m <<\n    *m : {x: 1}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: <<\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!merge <<\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [<<]\n---\n",
-    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: !!merge {x: 1}\n---\n",
-    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    <<: {x: 1}\r\n---\r\n",
-    "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
-    "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    <<: *a\n    x: 2\n---\n",
-    "---\n%YAML 1.1\n--- \nbase: &b {id: k:a, uid: u, kind: k, title: T}\n<<: *b\n---\n"
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    <<: {x: 1}\r\n---\r\n"
   ],
-  "literal_merge_token": [
-    {"text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {!!str <<: {x: 1}}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !<tag:yaml.org,2002:str> <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n%TAG !s! tag:yaml.org,2002:\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !s!str <<: {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  a: &a {x: 1}\n  f:\n    !!str <<: *a\n    x: 2\n---\n", "f": {"<<": {"x": 1}, "x": 2}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {k: &k !!str <<}\n  f:\n    *k : {x: 1}\n---\n", "f": {"<<": {"x": 1}}},
-    {"text": "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"<<\": {x: 1}\n---\n", "f": {"<<": {"x": 1}}}
+  "refused_by_rule": {
+    "control character": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u0000b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u0001b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\bb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u000bb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\fb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u001fb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u007fb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u0080b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u009fb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u2028b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\u2029b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\ufffeb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\uffffb\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\u0085b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 'a\u0085b'\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\u2028b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    T\u0085x: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n# a\u0001b\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |\n      a\u007fb\n    y: 1\n---\n"
+    ],
+    "carriage return": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1\ry: 2\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 'a\rb'\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n# a\r# b\n---\n",
+      "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f: {x: 'a\rb'}\r\n---\r\n"
+    ],
+    "leading whitespace": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n\t\nfacets: {}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n  \t\nfacets: {}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n\t# c\nfacets: {}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n\tf: {}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\n    \tb\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a,\n      \tb]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |\n      a\n      \tb\n    y: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |\n      \ta\n    y: 1\n---\n"
+    ],
+    "directive or document marker": [
+      "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    <<: {x: 1}\n---\n",
+      "---\n%YAML 1.1\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n",
+      "---\n%YAML 1.2\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n",
+      "---\n%TAG !s! tag:yaml.org,2002:\n--- \nid: k:a\nuid: u\nkind: k\ntitle: !s!str T\n---\n",
+      "---\n--- \nid: k:a\nuid: u\nkind: k\ntitle: T\n---\n",
+      "---\n--- {id: k:a, uid: u, kind: k, title: T}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n...\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\n--- \nx: 1\n---\n"
+    ],
+    "explicit tag": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! <<: {x: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ! \"<<\": 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! <<\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge <<: {x: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!merge m: {x: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !<tag:yaml.org,2002:merge> <<: {x: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!merge <<\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: !!merge {x: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !foo a\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !foo [a]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !foo x: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! 12\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! a\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ! 'a'\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!int abc\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!int 3\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!float 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!bool abc\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!bool x: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!bool <<\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!timestamp 2026-01-01\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!null abc\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!seq a\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!seq [a]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!binary aGk=\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!set {a}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!python/str a\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !<tag:yaml.org,2002:int> 3\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets: !!map {}\n---\n"
+    ],
+    "quote it": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    =: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: yes\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: No\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ON\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: off\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 010\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 00\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: -01\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 08\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1_000\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 0_\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1__0\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 0b1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 0o17\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: -0x1F\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: +0x1F\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 0x_1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1:30\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 12:30:45\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 190:20:30.15\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 685_230.15\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1e3\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1e-7\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 1.5e3\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: -.5\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: +.5\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: =\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 9007199254740992\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: -9007199254740993\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 0x20000000000000\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [yes]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {y: 010}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    yes: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a yes\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: yes # c\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ntitle2: no\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: on\n---\n",
+      "---\nid: k:a\nuid: 0123_456\nkind: k\ntitle: T\n---\n"
+    ],
+    "begins with : or ?": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [?a]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a, ?b]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {?a: 1}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {!!str :a}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [&a :b]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [?\u00a0a]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a, ?\u3000b]\n---\n"
+    ],
+    "escaped line break": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n    \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n       \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\\\\\\n    \n      b\"\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? \"a\\\n    \n      b\"\n---\n",
+      "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: \"a\\\r\n    \r\n      b\"\r\n---\r\n"
+    ]
+  },
+  "values": [
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    !!str <<: {x: 1}\n---\n",
+      "f": {
+        "<<": {
+          "x": 1
+        }
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    \"<<\": {x: 1}\n---\n",
+      "f": {
+        "<<": {
+          "x": 1
+        }
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    g: {k: &k !!str <<}\n    *k : 1\n---\n",
+      "f": {
+        "g": {
+          "k": "<<"
+        },
+        "<<": 1
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str 010\n---\n",
+      "f": {
+        "x": "010"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str yes\n---\n",
+      "f": {
+        "x": "yes"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str\n---\n",
+      "f": {
+        "x": ""
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str 'a'\n---\n",
+      "f": {
+        "x": "a"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !<tag:yaml.org,2002:str> 1\n---\n",
+      "f": {
+        "x": "1"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: !!str &a 1\n    y: *a\n---\n",
+      "f": {
+        "x": "1",
+        "y": "1"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: 'yes'\n    y: \"010\"\n    z: '2026-01-01'\n    \"=\": '='\n---\n",
+      "f": {
+        "x": "yes",
+        "y": "010",
+        "z": "2026-01-01",
+        "=": "="
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [true, True, TRUE, false, False, FALSE]\n---\n",
+      "f": {
+        "x": [
+          true,
+          true,
+          true,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [null, Null, NULL, ~]\n    y:\n---\n",
+      "f": {
+        "x": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "y": null
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [0, -1, +1, 10, 0x1F, 9007199254740991, -9007199254740991]\n---\n",
+      "f": {
+        "x": [
+          0,
+          -1,
+          1,
+          10,
+          31,
+          9007199254740991,
+          -9007199254740991
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [0.5, .5, -0.5, 1.5e+3, 1.5E-3, 01.5, 1.]\n---\n",
+      "f": {
+        "x": [
+          0.5,
+          0.5,
+          -0.5,
+          1500,
+          0.0015,
+          1.5,
+          1
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [y, n, 09_1, 1-2, 1.2.3, 2026-1-1, nULL, tRUE, ==, 0x, 1e, a=b]\n---\n",
+      "f": {
+        "x": [
+          "y",
+          "n",
+          "09_1",
+          "1-2",
+          "1.2.3",
+          "2026-1-1",
+          "nULL",
+          "tRUE",
+          "==",
+          "0x",
+          "1e",
+          "a=b"
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |\n      hello\n---\n",
+      "f": {
+        "x": "hello\n"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |+\n      hello\n    \n---\n",
+      "f": {
+        "x": "hello\n\n"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |-\n      hello\n---\n",
+      "f": {
+        "x": "hello"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: >\n      a\n      b\n---\n",
+      "f": {
+        "x": "a b\n"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |\n      hello\n    y: 1\n---\n",
+      "f": {
+        "x": "hello\n",
+        "y": 1
+      }
+    },
+    {
+      "text": "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: |\r\n      hello\r\n---\r\n",
+      "f": {
+        "x": "hello\n"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: | # c\n      a\n    y: 1\n---\n",
+      "f": {
+        "x": "a\n",
+        "y": 1
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a#b|#c\"\n    y: a|#b\n---\n",
+      "f": {
+        "x": "a#b|#c",
+        "y": "a|#b"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: &a-b_1 [1]\n    y: [*a-b_1,*a-b_1]\n---\n",
+      "f": {
+        "x": [
+          1
+        ],
+        "y": [
+          [
+            1
+          ],
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: Smith &co *not !tags\n---\n",
+      "f": {
+        "x": "Smith &co *not !tags"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\x01\\x7f\\x85\\u2028\\uFFFE\\r\"\n---\n",
+      "f": {
+        "x": "a\u0001\u007f\u0085\u2028\ufffe\r"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: a\tb\n    y: '\t'\n---\n",
+      "f": {
+        "x": "a\tb",
+        "y": "\t"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [1.0e-7, 1.0e+21, 1.0e+16, -2.5e-9, 9007199254740992.0, 1.0E+300]\n---\n",
+      "f": {
+        "x": [
+          1e-07,
+          1e+21,
+          1e+16,
+          -2.5e-09,
+          9007199254740992.0,
+          1e+300
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a] #c\n    y: 'a' #c\n    z: a#c\n---\n",
+      "f": {
+        "x": [
+          "a"
+        ],
+        "y": "a",
+        "z": "a#c"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a: b, c: ]\n    y: {d, e: }\n---\n",
+      "f": {
+        "x": [
+          {
+            "a": "b"
+          },
+          {
+            "c": null
+          }
+        ],
+        "y": {
+          "d": null,
+          "e": null
+        }
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2\n        \n      a\n    y: |\n      a\n       \n    z: 1\n---\n",
+      "f": {
+        "x": "  \na\n",
+        "y": "a\n \n",
+        "z": 1
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: |2\n        a\n      b\n\n    y: |+\n\n\n    z: 1\n---\n",
+      "f": {
+        "x": "  a\nb\n",
+        "y": "\n\n",
+        "z": 1
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [2026-01-01, 2026-13-45, 2021-04-05T19:08:49+00:00, 2026-06-03T10:00:00Z, 2025-03-30T17:48:33.119249+00:00]\n    y: 2026-01-01 10:00:00\n    2026-01-01: z\n---\n",
+      "f": {
+        "x": [
+          "2026-01-01",
+          "2026-13-45",
+          "2021-04-05T19:08:49+00:00",
+          "2026-06-03T10:00:00Z",
+          "2025-03-30T17:48:33.119249+00:00"
+        ],
+        "y": "2026-01-01 10:00:00",
+        "2026-01-01": "z"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ncreated: &d 2026-01-01\nfacets: {f: {created: 2026-01-02, x: *d}}\n---\n",
+      "f": {
+        "created": "2026-01-02",
+        "x": "2026-01-01"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {\"a\":1, 'b':2}\n    y: ?a\n    z: :b\n    w: [a?, b:c, \"?d\", \":e\"]\n---\n",
+      "f": {
+        "x": {
+          "a": 1,
+          "b": 2
+        },
+        "y": "?a",
+        "z": ":b",
+        "w": [
+          "a?",
+          "b:c",
+          "?d",
+          ":e"
+        ]
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"a\\\n      b\"\n    y: \"a\\\\\n    \n      b\"\n    z: \"a\\n\\\n      \\  b\"\n---\n",
+      "f": {
+        "x": "ab",
+        "y": "a\\\nb",
+        "z": "a\n  b"
+      }
+    }
   ]
 }

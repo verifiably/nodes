@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
+import rfc8785
 
 from nodes.core.errors import ValidationError
 from nodes.core.frontmatter import node_from_bytes, node_from_markdown, node_to_markdown, split_frontmatter
@@ -151,11 +153,22 @@ def test_a_merge_key_is_refused(text):
         node_from_markdown(text)
 
 
-@pytest.mark.parametrize("case", MALFORMED["literal_merge_token"], ids=lambda c: c["text"].replace("\n", "|")[:60])
-def test_a_quoted_or_tagged_merge_token_reads_as_the_field_it_names(case):
-    """Under `%YAML 1.1` TypeScript's parser merges an unquoted `<<` key whatever its
-    tag; both readers read an explicitly string-tagged one as the field `<<`."""
-    assert node_from_markdown(case["text"]).facets["f"] == case["f"]
+@pytest.mark.parametrize(
+    ("reason", "text"),
+    [(reason, text) for reason, texts in MALFORMED["refused_by_rule"].items() for text in texts],
+    ids=lambda v: ascii(v)[-48:],
+)
+def test_a_construct_the_languages_read_differently_is_refused_for_its_own_reason(reason, text):
+    with pytest.raises(ValidationError, match=reason):
+        node_from_markdown(text)
+
+
+@pytest.mark.parametrize("case", MALFORMED["values"], ids=lambda c: ascii(c["text"])[-48:])
+def test_both_languages_read_the_pinned_value(case):
+    node = node_from_markdown(case["text"])
+    # Canonical text, so `true` is not `1` and a float is not told from an equal integer.
+    assert rfc8785.dumps(node.facets["f"]) == rfc8785.dumps(case["f"])
+    assert node_from_markdown(node_to_markdown(node)).facets == node.facets
 
 
 @pytest.mark.parametrize("key", ['"<<"', "'<<'", "!!str <<"])
@@ -190,6 +203,15 @@ def test_writing_a_surrogate_is_a_validation_error(node):
     with pytest.raises(ValidationError):
         node_to_markdown(node)
 
+
+@pytest.mark.parametrize(
+    "value",
+    [date(2026, 1, 1), datetime(2026, 1, 1), b"x", {"a"}, 2**53, -(2**53), {1: "x"}],
+    ids=repr,
+)
+def test_writing_a_value_the_reader_refuses_is_a_validation_error(value):
+    with pytest.raises(ValidationError, match="cannot be written"):
+        node_to_markdown(Node(id="k:a", uid="u", kind="k", title="T", facets={"f": {"x": [value]}}))
 
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
@@ -226,8 +248,7 @@ def _emission() -> list[dict[str, str]]:
     ]
 
 
-# LS and PS round-trip within one language only: the two parsers read them differently (§13).
-@pytest.mark.parametrize("value", [*LAST_VALUES, "t ", "t "])
+@pytest.mark.parametrize("value", LAST_VALUES)
 def test_the_value_ending_the_frontmatter_round_trips(value):
     for position, node in _last_value_nodes(value):
         assert _last_value(node_from_markdown(node_to_markdown(node)), position) == _last_value(node, position)

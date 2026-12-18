@@ -24,7 +24,7 @@ from tests._symlinks import needs_symlinks
 
 
 def test_constants():
-    assert SNAPSHOT_SCHEMA_VERSION == 4
+    assert SNAPSHOT_SCHEMA_VERSION == 5
     assert SNAPSHOT_LANG == "py"
 
 
