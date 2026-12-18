@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from nodes.core.corpus import Corpus
 from nodes.core.node import Node
+from nodes.core.paths import read_json
 from nodes.core.relations import relates_to
-from nodes.core.snapshot import SNAPSHOT_REL_PATH, iter_corpus_files, load_snapshot, read_json, snapshot_path
+from nodes.core.snapshot import SNAPSHOT_REL_PATH, iter_corpus_files, load_snapshot, snapshot_path
 
 
 class FixedEmbedder:

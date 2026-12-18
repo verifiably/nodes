@@ -3,8 +3,6 @@ import { dirname, join } from "node:path";
 import { ContainmentError, ExecutionError, PlanRefusedError } from "./errors.js";
 import { RESERVED_NAMESPACE, assertContained, isPortableRelativePath } from "./paths.js";
 
-export { RESERVED_NAMESPACE };
-
 /** Write `content` at an absent `path`. */
 export interface CreateOp {
   readonly op: "create";

@@ -71,10 +71,17 @@ export {
   type WritePlan,
   type WritePlanExecutor,
   DefaultExecutor,
-  RESERVED_NAMESPACE,
   validatePlan,
 } from "./write-plan.js";
-export { assertCachePath, assertContained, isPortableRelativePath, pathForNodeId } from "./paths.js";
+export {
+  RESERVED_NAMESPACE,
+  assertCachePath,
+  assertContained,
+  isPortableRelativePath,
+  pathForNodeId,
+  readJson,
+  writeJsonAtomic,
+} from "./paths.js";
 export { Corpus, type ConstructionMode, type Finding } from "./corpus.js";
 export {
   type CorpusFile,
@@ -90,10 +97,8 @@ export {
   listCorpusFileStats,
   loadSnapshot,
   readCorpusFingerprint,
-  readJson,
   sameCorpusFingerprint,
   snapshotPath,
-  writeJsonAtomic,
   writeSnapshot,
 } from "./snapshot.js";
 export {

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContainmentError } from "../src/errors.js";
+import { readJson, writeJsonAtomic } from "../src/paths.js";
 import {
   type CorpusFile,
   type ManifestEntry,
@@ -13,9 +14,7 @@ import {
   SNAPSHOT_SCHEMA_VERSION,
   hashBytes,
   iterCorpusFiles,
-  readJson,
   snapshotPath,
-  writeJsonAtomic,
 } from "../src/snapshot.js";
 
 const SYMLINKS = (() => {

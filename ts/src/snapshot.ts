@@ -10,7 +10,6 @@ import { Index } from "./structural-index.js";
 export const SNAPSHOT_SCHEMA_VERSION = 3;
 export const SNAPSHOT_LANG = "ts";
 export const SNAPSHOT_REL_PATH = `${RESERVED_NAMESPACE}/snapshot.ts.json`;
-export { readJson, writeJsonAtomic };
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const SNAPSHOT_KEYS = ["version", "lang", "manifest", "structural", "search", "vectors"];

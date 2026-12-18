@@ -8,6 +8,7 @@ from nodes.core.corpus import Corpus
 from nodes.core.errors import ValidationError
 from nodes.core.structural_index import Index
 from nodes.core.node import Node
+from nodes.core.paths import read_json, write_json_atomic
 from nodes.core.relations import relates_to
 from nodes.core.search import SearchIndex
 from nodes.core.snapshot import (
@@ -16,9 +17,7 @@ from nodes.core.snapshot import (
     Snapshot,
     hash_bytes,
     load_snapshot,
-    read_json,
     snapshot_path,
-    write_json_atomic,
     write_snapshot,
 )
 from nodes.core.store import Store

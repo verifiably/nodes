@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from nodes.core.errors import ContainmentError
+from nodes.core.paths import read_json, write_json_atomic
 from nodes.core.snapshot import (
     SNAPSHOT_LANG,
     SNAPSHOT_REL_PATH,
@@ -20,9 +21,7 @@ from nodes.core.snapshot import (
     ManifestEntry,
     hash_bytes,
     iter_corpus_files,
-    read_json,
     snapshot_path,
-    write_json_atomic,
 )
 
 
