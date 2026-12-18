@@ -1,6 +1,6 @@
 {
   "name": "@verifiably/nodes",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Nodes core: a problem-agnostic knowledge substrate (TypeScript)",
   "license": "MIT",
   "repository": {

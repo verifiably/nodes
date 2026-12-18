@@ -24,16 +24,17 @@ pip install verifiably-nodes
 npm install @verifiably/nodes
 ```
 
-The published packages are version 0.2.0 and implement standard 2.0. `main`
-implements [standard](docs/STANDARD.md) 4.0 and is unreleased, so APIs added since
-0.2.0 need a checkout of this repository, prepared as the
+The published packages are version 0.3.0 and implement
+[standard](docs/STANDARD.md) 4.0. To work on `main` itself, prepare a checkout as the
 [test guide](docs/test-execution-policy.md#without-the-maintainers-host-tools)
 describes.
 
 ### Moving from 0.2.0
 
-`main` drops these names that 0.2.0 exported. Changes to the format itself are listed
-under [Versions](docs/STANDARD.md#versions) in the standard.
+0.2.0 implemented standard 2.0. Since then the parser has come to refuse some documents
+it used to read, such as a key repeated within a mapping or a YAML merge key;
+[Versions](docs/STANDARD.md#versions) in the standard lists every change. 0.3.0 also
+drops these names that 0.2.0 exported:
 
 - `tag_to_relation` (Python) and `tagToRelation` (TypeScript) are gone. Resolve the tag
   in your own code: strip the leading `#` characters, look the name up in your alias map
@@ -74,9 +75,8 @@ new Corpus(root).add(makeNode({ id: "topic:a", kind: "topic", title: "A", body: 
 console.log(new Corpus(root).get("topic:a").title); // A
 ```
 
-On `main` (Python only, not yet released), `Corpus.read_and_check()` returns every
-node with the findings of a structural check; inspect the findings before trusting
-the nodes.
+In Python only, `Corpus.read_and_check()` returns every node with the findings of a
+structural check; inspect the findings before trusting the nodes.
 
 ### The model
 
