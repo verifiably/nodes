@@ -13,12 +13,15 @@ for `refs/heads/*` and Release's `refs/tags/v*`.
 
 ## Setup and focused work
 
-Run `just setup` after creating a worktree or changing dependencies. It prepares
-`python/.venv` with work-link, installs both frozen lockfiles and builds TypeScript.
-The work-link result alone controls Dropbox handling: `outside` and `external`
-leave environments in place; managed links require marks on generated npm output.
-Installs can replace `node_modules`, so setup reapplies its mark immediately after
-installation and marks `dist` after building. A link or attribute error fails setup.
+Run `just setup` after creating a worktree or changing dependencies. When `work-link`
+is on `PATH`, it prepares `python/.venv` with `work-link`, installs both frozen
+lockfiles and builds TypeScript. The `work-link` result alone controls Dropbox
+handling: `outside` and `external` leave environments in place; managed links require
+marks on generated npm output. Installs can replace `node_modules`, so setup reapplies
+its mark immediately after installation and marks `dist` after building. A link or
+attribute error fails setup. When `work-link` is absent from `PATH`, `just setup`
+falls back to local package environments (`uv sync --frozen`, `npm ci`,
+`npm run build`) with no Dropbox marks, failing if `python/.venv` is a broken symlink.
 The TypeScript build preserves its output directory; do not introduce deletion
 without restoring the mark. CI installs each package separately outside Dropbox.
 
@@ -36,26 +39,42 @@ with `TT_FORCE=1`; only the inner suite produces a timing record.
 
 ## Without the maintainers' host tools
 
-`just setup` calls the maintainers' `work-link` and `just check-hygiene` calls
-`tasks`; neither is published with this repository, so both recipes fail without
-them. Contributors prepare each package as CI does instead, with `uv`, Node.js,
-npm and `just` on `PATH`:
+`work-link` and `tasks` are maintainers' host tools not published with this
+repository, so both setup and hygiene degrade cleanly when they are absent on an
+outside contributor's machine:
+
+- Without `work-link` on `PATH`, `just setup` prepares local package environments
+  (`uv sync --frozen` in `python/`, `npm ci` and `npm run build` in `ts/`) with no
+  Dropbox marks, refusing only if `python/.venv` is a broken symlink.
+- Without `tasks` on `PATH` and with no local `tasks` configuration or registry
+  (`tasks/.config.toml` or `${XDG_CONFIG_HOME:-$HOME/.config}/tasks/projects.toml`),
+  `just check-hygiene` runs `ops-check` and `ops-docs check` and skips `tasks check`
+  with a notice on stderr. That keeps `just check`, `just gate` and `.githooks/`
+  usable without `tasks`. If a local `tasks` configuration or registry exists while
+  `tasks` is missing from `PATH`, `just check-hygiene` fails instead of silently
+  skipping.
+
+With `uv`, Node.js, npm and `just` on `PATH`:
 
 ```sh
-(cd python && uv sync --frozen)
-(cd ts && npm ci && npm run build)
+just setup
 just test-one python tests/test_paths.py
 just test-one ts tests/paths.test.ts
 TT_FORCE=1 just test
-just check-code
+just check
 ```
+
+Without `just`, run each package directly as CI does: `(cd python && uv sync --frozen)`
+and `(cd ts && npm ci && npm run build)`.
 
 ## Hygiene, code checks, hooks and policy skips
 
-`just check-hygiene` always runs ops-check, generated-document validation and
-tasks check. `just check-code` runs Ruff, Pyright, tsc and Biome at every
-stage; the policy does not list it as broad. `just check`
-and `just gate` compose sequential children without enclosing timers.
+`just check-hygiene` runs ops-check, generated-document validation and, when `tasks`
+is installed, `tasks check` (failing if a local `tasks` config or registry is present
+without the binary, and skipping `tasks check` with a stderr notice otherwise).
+`just check-code` runs Ruff, Pyright, tsc and Biome at every stage; the policy does
+not list it as broad. `just check` and `just gate` compose sequential children
+without enclosing timers.
 
 Pre-commit times hygiene under its hook target, then runs check-code.
 Pre-push preserves SSH keepalive and ref handling, clears Git-local environment

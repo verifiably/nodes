@@ -28,7 +28,7 @@ ts_check_cmd := "(cd ts && npm run typecheck && npm run check)"
 
 fast_cmd := py_fast_cmd + " && " + ts_fast_cmd
 test_cmd := py_test_cmd + " && " + ts_test_cmd
-check_hygiene_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
+check_hygiene_cmd := "sh scripts/check-hygiene"
 check_code_cmd := py_check_cmd + " && " + ts_check_cmd
 
 ci_remote := "origin"
@@ -45,8 +45,9 @@ test-one language +args:
 
 # Run once after `git worktree add` and after a dependency change. The suite reads
 # only tracked fixtures under `fixtures/` (no gitignored inputs); `scripts/setup`
-# prepares managed Python storage, installs both frozen lockfiles, builds
-# TypeScript and restores Dropbox marks where required.
+# prepares managed Python storage when `work-link` is on PATH (falling back to local
+# package environments otherwise), installs both frozen lockfiles, builds TypeScript
+# and restores Dropbox marks where required.
 setup:
     {{tt}} setup -- sh scripts/setup
 

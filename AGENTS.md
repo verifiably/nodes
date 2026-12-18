@@ -13,7 +13,8 @@ Member of the verifiably family (https://github.com/verifiably/docs/blob/main/ov
 
 ## Gates
 
-- `just setup` prepares managed Python storage, installs both frozen lockfiles,
+- `just setup` prepares managed Python storage when `work-link` is on PATH (falling
+  back to local package environments otherwise), installs both frozen lockfiles,
   builds TypeScript and restores Dropbox marks where required; errors fail setup.
 - Focused work: `just test-one python tests/test_paths.py` or
   `just test-one ts tests/paths.test.ts`. Selectors are relative to the named
@@ -21,8 +22,9 @@ Member of the verifiably family (https://github.com/verifiably/docs/blob/main/ov
 - `just test-fast` selects affected tests (pytest-testmon and Vitest changed).
   `just test` requests both full suites; `just test-full` forces them explicitly.
 - `just check` composes mandatory `just check-hygiene` (ops-check, ops-docs and
-  tasks check) with `just check-code` (Ruff, Pyright, tsc and Biome), which runs
-  by default because it is not a broad target.
+  `tasks check`, skipping only `tasks check` with a notice when neither `tasks` nor a
+  local tasks config/registry is present) with `just check-code` (Ruff, Pyright, tsc
+  and Biome), which runs by default because it is not a broad target.
   `just gate` composes check and test. Run recipes from anywhere in the tree.
 - Checkout-local `.tt.toml`, validated by `tools/tt`, governs broad execution.
   The committed policy disables automatic broad work. Missing policy means enabled.

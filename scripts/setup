@@ -1,23 +1,33 @@
 #!/bin/sh
 # work-link owns location classification, including physical storage worktrees.
+# Outside hosts without work-link prepare local package environments instead.
 set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-result=$(work-link --ensure python/.venv)
-status=$(printf '%s\n' "$result" | awk -F '\t' -v target="$root/python/.venv" '
-    $2 == target { count++; status = $1 }
-    END { if (count != 1) exit 1; print status }
-') || { echo 'setup: expected one work-link result for python/.venv' >&2; exit 1; }
-case "$status" in
-    outside|external) synced=false ;;
-    ok|created|relinked|materialized|rewritten)
-        [ -L python/.venv ] && [ -d python/.venv ] || {
-            echo 'setup: expected a live managed python/.venv link' >&2; exit 1;
-        }
-        command -v attr >/dev/null
-        synced=true ;;
-    *) echo "setup: work-link refused environment preparation: $status" >&2; exit 1 ;;
-esac
+if command -v work-link >/dev/null 2>&1; then
+    result=$(work-link --ensure python/.venv)
+    status=$(printf '%s\n' "$result" | awk -F '\t' -v target="$root/python/.venv" '
+        $2 == target { count++; status = $1 }
+        END { if (count != 1) exit 1; print status }
+    ') || { echo 'setup: expected one work-link result for python/.venv' >&2; exit 1; }
+    case "$status" in
+        outside|external) synced=false ;;
+        ok|created|relinked|materialized|rewritten)
+            [ -L python/.venv ] && [ -d python/.venv ] || {
+                echo 'setup: expected a live managed python/.venv link' >&2; exit 1;
+            }
+            command -v attr >/dev/null
+            synced=true ;;
+        *) echo "setup: work-link refused environment preparation: $status" >&2; exit 1 ;;
+    esac
+else
+    if [ -L python/.venv ] && [ ! -d python/.venv ]; then
+        echo 'setup: python/.venv is a broken symlink and work-link is not on PATH' >&2
+        exit 1
+    fi
+    echo 'setup: work-link not found; preparing local package environments' >&2
+    synced=false
+fi
 (cd python && uv sync --frozen)
 cd ts
 npm ci
