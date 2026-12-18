@@ -68,6 +68,21 @@ describe("node", () => {
       ValidationError,
     );
   });
+
+  it("allocates independent default containers per node", () => {
+    const a = makeNode({ id: "topic:a", kind: "topic", title: "A" });
+    const b = makeNode({ id: "topic:b", kind: "topic", title: "B" });
+    expect(a.metadata).not.toBe(b.metadata);
+    expect(a.relations).not.toBe(b.relations);
+    expect(a.facets).not.toBe(b.facets);
+    expect(a.deprecatedIds).not.toBe(b.deprecatedIds);
+  });
+
+  it("wraps schema failures as ValidationError (never raw ZodError)", () => {
+    expect(() => makeNode({ id: "topic:x", kind: "topic", title: "X", metadata: { version: 1.5 } })).toThrow(
+      ValidationError,
+    );
+  });
 });
 
 for (const uid of uidOracle.accepted) {

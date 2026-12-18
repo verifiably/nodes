@@ -12,14 +12,14 @@ export const KEYS = "keys";
 export const MembershipSchema = z.object({ members: z.array(z.string()).default([]) });
 export const EdgesSchema = z.object({ edges: z.array(RelationSchema).default([]) });
 export const OrderSchema = z.object({ order: z.array(z.string()).default([]) });
-export const KeysSchema = z.object({ keys: z.record(z.string()).default({}) });
+export const KeysSchema = z.object({ keys: z.record(z.string(), z.string()).default({}) });
 
 export type Membership = z.infer<typeof MembershipSchema>;
 export type Edges = z.infer<typeof EdgesSchema>;
 export type Order = z.infer<typeof OrderSchema>;
 export type Keys = z.infer<typeof KeysSchema>;
 
-function load<S extends z.ZodTypeAny>(node: Node, name: string, schema: S): z.output<S> {
+function load<S extends z.ZodType>(node: Node, name: string, schema: S): z.output<S> {
   const raw = node.facets[name];
   if (raw === undefined) throw new FacetError(`${node.id}: missing '${name}' facet`);
   const result = schema.safeParse(raw);
@@ -28,7 +28,7 @@ function load<S extends z.ZodTypeAny>(node: Node, name: string, schema: S): z.ou
       `${node.id}: invalid '${name}' facet: ${result.error.issues.map((i) => i.message).join("; ")}`,
     );
   }
-  return result.data as z.output<S>;
+  return result.data;
 }
 
 export function membershipOf(node: Node): Membership {

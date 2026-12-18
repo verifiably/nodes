@@ -13,17 +13,15 @@ const SourceYearSchema = z.preprocess((value) => {
   return value;
 }, z.number().int().nullable().default(null));
 
-/** `.strict()` mirrors Pydantic's `extra="forbid"`: unknown keys (typos) fail,
+/** `z.strictObject` mirrors Pydantic's `extra="forbid"`: unknown keys (typos) fail,
  *  never silently dropped. */
-export const SourceSchema = z
-  .object({
-    authors: z.array(z.string()).default([]),
-    year: SourceYearSchema,
-    container: z.string().nullable().default(null),
-    identifier: z.string().nullable().default(null),
-    url: z.string().nullable().default(null),
-  })
-  .strict();
+export const SourceSchema = z.strictObject({
+  authors: z.array(z.string()).default([]),
+  year: SourceYearSchema,
+  container: z.string().nullable().default(null),
+  identifier: z.string().nullable().default(null),
+  url: z.string().nullable().default(null),
+});
 
 export type Source = z.infer<typeof SourceSchema>;
 

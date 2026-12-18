@@ -8,7 +8,7 @@ export const RelationSchema = z.object({
   target: z.string(),
   directed: z.boolean().default(true),
   weight: z.number().nullable().default(null),
-  attrs: z.record(z.unknown()).default({}),
+  attrs: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type Relation = z.infer<typeof RelationSchema>;

@@ -42,9 +42,9 @@ export const NodeSchema = z.object({
   kind: z.string(),
   title: z.string(),
   body: z.string().default(""),
-  metadata: z.preprocess((v) => v ?? {}, NodeMetadataSchema),
+  metadata: NodeMetadataSchema.prefault({}),
   relations: z.array(RelationSchema).default([]),
-  facets: z.record(z.record(z.unknown())).default({}),
+  facets: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
   deprecatedIds: z.array(z.string()).default([]),
 });
 

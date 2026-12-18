@@ -213,11 +213,12 @@ export function nodeFromMarkdown(text: string): Node {
   if (!isMapping(facets) || Object.values(facets).some((v) => !isMapping(v))) {
     throw new ValidationError("malformed frontmatter: 'facets' must be a mapping of mappings");
   }
-  const metadata: Record<string, unknown> = {};
+  const metadata: { created?: string; updated?: string; version?: number } = {};
   for (const k of ["created", "updated"] as const) {
     if (!(k in fm)) continue;
-    if (fm[k] === null) throw new ValidationError(`malformed frontmatter: '${k}' must be a YYYY-MM-DD date`);
-    metadata[k] = fm[k];
+    const value = fm[k];
+    if (typeof value !== "string") throw new ValidationError(`malformed frontmatter: '${k}' must be a YYYY-MM-DD date`);
+    metadata[k] = value;
   }
   if ("version" in fm) {
     if (typeof fm.version !== "number" || !Number.isInteger(fm.version)) {
