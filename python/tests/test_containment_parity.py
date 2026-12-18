@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -16,26 +14,11 @@ from nodes.core.similarity import VectorCache
 from nodes.core.snapshot import iter_corpus_files
 from nodes.core.store import Store
 from nodes.core.write_plan import CreateOp, DefaultExecutor, DeleteOp, ReplaceOp
+from tests._symlinks import SYMLINKS
 
 ORACLE = json.loads((Path(__file__).parents[2] / "fixtures/containment.oracle.json").read_text(encoding="utf-8"))
 ZERO = "0" * 64
 ERRORS = {"ContainmentError": ContainmentError, "ExecutionError": ExecutionError, "PlanRefusedError": PlanRefusedError, "FilesystemError": OSError, "ProgrammingError": ValueError}
-
-
-def _symlinks() -> bool:
-    probe = Path(tempfile.mkdtemp(prefix="nodes-symlink-probe-"))
-    try:
-        (probe / "link").symlink_to(probe / "target")
-        return True
-    except OSError as exc:
-        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
-            return False
-        raise
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
-
-
-SYMLINKS = _symlinks()
 
 
 def _text(text: str) -> str:

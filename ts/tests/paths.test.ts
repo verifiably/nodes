@@ -24,27 +24,13 @@ import {
   writeJsonAtomic,
 } from "../src/paths.js";
 import { VectorCache } from "../src/similarity.js";
+import { SYMLINKS } from "./_symlinks.js";
 
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "nodes-paths-"));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-/** Probe once. Only a recognized unsupported platform disables the symlink tests (an
- * explicit skip); any other failure is a real error and propagates. */
-const SYMLINKS = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "nodes-symlink-probe-"));
-  try {
-    symlinkSync(join(probe, "target"), join(probe, "link"));
-    return true;
-  } catch (e) {
-    if (process.platform === "win32" && (e as NodeJS.ErrnoException).code === "EPERM") return false;
-    throw e;
-  } finally {
-    rmSync(probe, { recursive: true, force: true });
-  }
-})();
 
 describe("portable root-relative paths", () => {
   it("names the reserved namespace", () => {

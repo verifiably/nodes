@@ -20,6 +20,7 @@ import { VectorCache } from "../src/similarity.js";
 import { iterCorpusFiles } from "../src/snapshot.js";
 import { Store } from "../src/store.js";
 import { DefaultExecutor, type WriteOp } from "../src/write-plan.js";
+import { SYMLINKS } from "./_symlinks.js";
 
 const oracle = JSON.parse(
   readFileSync(join(fileURLToPath(new URL("../../fixtures", import.meta.url)), "containment.oracle.json"), "utf8"),
@@ -43,18 +44,6 @@ interface Case {
   present?: string[];
   contents?: Record<string, string>;
 }
-const symlinks = (() => {
-  const p = mkdtempSync(join(tmpdir(), "nodes-symlink-probe-"));
-  try {
-    symlinkSync(join(p, "target"), join(p, "link"));
-    return true;
-  } catch (e) {
-    if (process.platform === "win32" && (e as NodeJS.ErrnoException).code === "EPERM") return false;
-    throw e;
-  } finally {
-    rmSync(p, { recursive: true, force: true });
-  }
-})();
 let tmp: string;
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "nodes-containment-"));
@@ -168,7 +157,7 @@ function checkError(name: string, e: unknown) {
 }
 describe("containment parity", () => {
   for (const c of oracle.cases)
-    it.skipIf((c.root === "symlink" || c.symlinks || c.then_symlinks) && !symlinks)(c.name, () => {
+    it.skipIf((c.root === "symlink" || c.symlinks || c.then_symlinks) && !SYMLINKS)(c.name, () => {
       const { root, real, outside } = materialize(c);
       const constructed = c.action === "construct-then-flush" ? new Corpus(root) : null;
       const before = Object.fromEntries(

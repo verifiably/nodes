@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContainmentError, ExecutionError, NodesError, PlanRefusedError } from "../src/errors.js";
 import { DefaultExecutor, type WriteOp } from "../src/write-plan.js";
+import { SYMLINKS } from "./_symlinks.js";
 
 function sha(data: string): string {
   return createHash("sha256").update(data, "utf-8").digest("hex");
@@ -29,19 +30,6 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "nodes-write-plan-"));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-const SYMLINKS = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "nodes-symlink-probe-"));
-  try {
-    symlinkSync(join(probe, "target"), join(probe, "link"));
-    return true;
-  } catch (e) {
-    if (process.platform === "win32" && (e as NodeJS.ErrnoException).code === "EPERM") return false;
-    throw e;
-  } finally {
-    rmSync(probe, { recursive: true, force: true });
-  }
-})();
 
 describe("write-plan errors", () => {
   it("both plan errors extend NodesError", () => {

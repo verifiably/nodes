@@ -1,10 +1,7 @@
 from __future__ import annotations
 
 import os
-import shutil
 import stat
-import tempfile
-from pathlib import Path
 
 import pytest
 
@@ -19,23 +16,7 @@ from nodes.core.paths import (
     read_json,
     write_json_atomic,
 )
-
-
-def _symlinks_supported() -> bool:
-    """Probe once. Only a recognized unsupported-platform failure disables the symlink tests (an explicit skip); any other failure is a real error and propagates."""
-    probe = Path(tempfile.mkdtemp(prefix="nodes-symlink-probe-"))
-    try:
-        (probe / "link").symlink_to(probe / "target")
-        return True
-    except OSError as exc:
-        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
-            return False
-        raise
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
-
-
-needs_symlinks = pytest.mark.skipif(not _symlinks_supported(), reason="symlinks unsupported on this platform")
+from tests._symlinks import needs_symlinks
 
 
 def test_reserved_namespace_constant():

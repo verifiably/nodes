@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -11,27 +10,11 @@ import pytest
 
 from nodes.core.errors import ContainmentError, ExecutionError, NodesError, PlanRefusedError
 from nodes.core.write_plan import CreateOp, DefaultExecutor, DeleteOp, ReplaceOp
+from tests._symlinks import needs_symlinks
 
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def _symlinks_supported() -> bool:
-    """Probe once. Only a recognized unsupported-platform failure disables these tests."""
-    probe = Path(tempfile.mkdtemp(prefix="nodes-symlink-probe-"))
-    try:
-        (probe / "link").symlink_to(probe / "target")
-        return True
-    except OSError as exc:
-        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
-            return False
-        raise
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
-
-
-needs_symlinks = pytest.mark.skipif(not _symlinks_supported(), reason="symlinks unsupported on this platform")
 
 
 def test_ops_are_discriminated():

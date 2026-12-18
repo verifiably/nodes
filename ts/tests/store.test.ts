@@ -17,22 +17,10 @@ import { ContainmentError, RefError } from "../src/errors.js";
 import { nodeToMarkdown } from "../src/frontmatter.js";
 import { type Node, makeNode } from "../src/node.js";
 import { Store } from "../src/store.js";
+import { SYMLINKS } from "./_symlinks.js";
 
 let root: string;
 let store: Store;
-
-const SYMLINKS = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "nodes-symlink-probe-"));
-  try {
-    symlinkSync(join(probe, "target"), join(probe, "link"));
-    return true;
-  } catch (e) {
-    if (process.platform === "win32" && (e as NodeJS.ErrnoException).code === "EPERM") return false;
-    throw e;
-  } finally {
-    rmSync(probe, { recursive: true, force: true });
-  }
-})();
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "nodes-store-"));

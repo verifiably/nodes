@@ -3,11 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import stat
-import tempfile
 from dataclasses import FrozenInstanceError
-from pathlib import Path
 
 import pytest
 
@@ -23,22 +20,7 @@ from nodes.core.snapshot import (
     iter_corpus_files,
     snapshot_path,
 )
-
-
-def _symlinks_supported() -> bool:
-    probe = Path(tempfile.mkdtemp(prefix="nodes-symlink-probe-"))
-    try:
-        (probe / "link").symlink_to(probe / "target")
-        return True
-    except OSError as exc:
-        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
-            return False
-        raise
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
-
-
-needs_symlinks = pytest.mark.skipif(not _symlinks_supported(), reason="symlinks unsupported on this platform")
+from tests._symlinks import needs_symlinks
 
 
 def test_constants():

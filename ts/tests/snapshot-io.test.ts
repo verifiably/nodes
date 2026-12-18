@@ -16,19 +16,7 @@ import {
   iterCorpusFiles,
   snapshotPath,
 } from "../src/snapshot.js";
-
-const SYMLINKS = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "nodes-symlink-probe-"));
-  try {
-    symlinkSync(join(probe, "target"), join(probe, "link"));
-    return true;
-  } catch (e) {
-    if (process.platform === "win32" && (e as NodeJS.ErrnoException).code === "EPERM") return false;
-    throw e;
-  } finally {
-    rmSync(probe, { recursive: true, force: true });
-  }
-})();
+import { SYMLINKS } from "./_symlinks.js";
 
 let root: string;
 beforeEach(() => {
