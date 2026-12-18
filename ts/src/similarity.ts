@@ -56,13 +56,19 @@ function validateFinite(vec: ReadonlyArray<unknown>): void {
 /** Return the L2-normalized vector; reject zero-norm and invalid numeric input. */
 function normalize(vec: Vector): Vector {
   validateFinite(vec);
-  let sumSq = 0;
-  for (const x of vec) sumSq += x * x;
-  const norm = Math.sqrt(sumSq);
-  if (norm === 0) {
+  let maxAbs = 0;
+  for (const x of vec) {
+    const ax = Math.abs(x);
+    if (ax > maxAbs) maxAbs = ax;
+  }
+  if (maxAbs === 0) {
     throw new RangeError("cannot normalize a zero-norm vector");
   }
-  return vec.map((x) => x / norm);
+  const scaled = vec.map((x) => x / maxAbs);
+  let sumSq = 0;
+  for (const s of scaled) sumSq += s * s;
+  const norm = Math.sqrt(sumSq);
+  return scaled.map((s) => s / norm);
 }
 
 export interface SimilarHit {

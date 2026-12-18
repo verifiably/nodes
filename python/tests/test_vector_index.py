@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from nodes.core.errors import CollisionError
@@ -159,3 +161,34 @@ def test_zero_norm_does_not_write_cache(tmp_path):
     idx.upsert(bad, emb, cache)
     assert cache_file.exists()
     assert idx.vectors[bad.uid] == pytest.approx((0.0, 1.0))
+
+
+def test_large_finite_vectors_normalize_without_overflow(tmp_path):
+    nodes = [_node("topic:a", "a"), _node("topic:b", "b")]
+    emb = _embedder(nodes, [(3e200, 4e200), (1e200, 1e200)])
+    idx = VectorIndex.build(nodes, emb, VectorCache(tmp_path))
+    inv_sqrt2 = 1.0 / math.sqrt(2.0)
+    assert idx.vectors["topic_a"] == pytest.approx((0.6, 0.8))
+    assert idx.vectors["topic_b"] == pytest.approx((inv_sqrt2, inv_sqrt2))
+    reloaded = VectorIndex.from_dict(idx.to_dict())
+    assert reloaded.vectors["topic_a"] == pytest.approx((0.6, 0.8))
+    assert reloaded.vectors["topic_b"] == pytest.approx((inv_sqrt2, inv_sqrt2))
+
+
+def test_tiny_finite_vectors_normalize_without_underflow(tmp_path):
+    nodes = [_node("topic:a", "a"), _node("topic:b", "b"), _node("topic:c", "c")]
+    emb = _embedder(nodes, [(3e-200, 4e-200), (1e-200, 1e-200), (1e-320, 0.0)])
+    idx = VectorIndex.build(nodes, emb, VectorCache(tmp_path))
+    inv_sqrt2 = 1.0 / math.sqrt(2.0)
+    assert idx.vectors["topic_a"] == pytest.approx((0.6, 0.8))
+    assert idx.vectors["topic_b"] == pytest.approx((inv_sqrt2, inv_sqrt2))
+    assert idx.vectors["topic_c"] == pytest.approx((1.0, 0.0))
+    reloaded = VectorIndex.from_dict(idx.to_dict())
+    assert reloaded.vectors["topic_a"] == pytest.approx((0.6, 0.8))
+
+
+def test_negative_zero_vector_rejected(tmp_path):
+    nodes = [_node("topic:a", "a")]
+    emb = _embedder(nodes, [(-0.0, 0.0)])
+    with pytest.raises(ValueError):
+        VectorIndex.build(nodes, emb, VectorCache(tmp_path))

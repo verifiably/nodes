@@ -13,6 +13,18 @@ from nodes.core.node import Node
 from nodes.core.paths import RESERVED_NAMESPACE, read_json, write_json_atomic
 from nodes.core.ranking import score_key
 
+__all__ = [
+    "Embedder",
+    "SimilarHit",
+    "Vector",
+    "VectorCache",
+    "VectorIndex",
+    "embed_text",
+    "text_hash",
+    "validate_namespace",
+    "validate_text_hash",
+]
+
 Vector = tuple[float, ...]
 
 _NAMESPACE_RE = re.compile(r"[A-Za-z0-9._-]+")
@@ -70,10 +82,13 @@ def _validate_finite(vec: tuple[object, ...]) -> None:
 def _normalize(vec: Vector) -> Vector:
     """Return the L2-normalized vector; reject zero-norm and invalid numeric input."""
     _validate_finite(vec)
-    norm = math.sqrt(sum(x * x for x in vec))
-    if norm == 0.0:
+    floats = tuple(float(x) for x in vec)
+    max_abs = max(abs(x) for x in floats)
+    if max_abs == 0.0:
         raise ValueError("cannot normalize a zero-norm vector")
-    return tuple(x / norm for x in vec)
+    scaled = tuple(x / max_abs for x in floats)
+    norm = math.sqrt(sum(s * s for s in scaled))
+    return tuple(s / norm for s in scaled)
 
 
 @dataclass

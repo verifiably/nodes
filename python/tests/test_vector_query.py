@@ -120,3 +120,13 @@ def test_similar_text_rejects_bool_embedder_vector(tmp_path):
     emb._table["bad"] = (True,)
     with pytest.raises(ValueError):
         idx.similar_text("bad", emb)
+
+
+def test_query_vector_extreme_scales(tmp_path):
+    nodes = [_node("topic:x", "x"), _node("topic:y", "y")]
+    idx, _ = _index(tmp_path, nodes, [(3.0, 4.0), (1.0, 0.0)])
+    for query in ((3e200, 4e200), (3e-200, 4e-200)):
+        hits = idx.query_vector(query)
+        by_id = {h.id: h.score for h in hits}
+        assert by_id["topic:x"] == pytest.approx(1.0)
+        assert by_id["topic:y"] == pytest.approx(0.6)

@@ -87,4 +87,26 @@ describe("VectorIndex queries", () => {
     expect(idx.queryVector([1, 2, 3])).toEqual([]); // valid query, no candidates
     expect(() => idx.queryVector([0, 0])).toThrow(RangeError); // zero norm still rejected
   });
+
+  it("queryVector handles extreme-scale finite vectors without overflow or underflow", () => {
+    const cache = new VectorCache(root);
+    const x = makeNode({ id: "topic:x", uid: "ux", kind: "topic", title: "x" });
+    const y = makeNode({ id: "topic:y", uid: "uy", kind: "topic", title: "y" });
+    const emb = new TableEmbedder(
+      new Map<string, Vector>([
+        ["x\n\n", [3, 4]],
+        ["y\n\n", [1, 0]],
+      ]),
+    );
+    const idx = VectorIndex.build([x, y], emb, cache);
+    for (const query of [
+      [3e200, 4e200],
+      [3e-200, 4e-200],
+    ]) {
+      const hits = idx.queryVector(query);
+      const byId = new Map(hits.map((h) => [h.id, h.score]));
+      expect(byId.get("topic:x")).toBeCloseTo(1, 12);
+      expect(byId.get("topic:y")).toBeCloseTo(0.6, 12);
+    }
+  });
 });
