@@ -44,6 +44,9 @@ Member of the verifiably family (https://github.com/verifiably/docs/blob/main/ov
 ## Layout
 
 - `python/`, `ts/` — the two packages; `fixtures/` — the shared conformance oracles.
+- Departure from `tools/code-organization.md` principle 4: `python/src/nodes/core/__init__.py`
+  exports nothing, because callers import submodules (`nodes.core.<module>`). Each module
+  declares its own `__all__` when a change next touches it.
 - `docs/STANDARD.md` — the authority; `docs/test-execution-policy.md` — the test policy.
 - Task records and design, plan and handoff records live outside this repository;
   new ones go there too, never into this tree.
