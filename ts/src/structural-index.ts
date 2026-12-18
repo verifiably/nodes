@@ -158,6 +158,7 @@ export class Index {
   idToUid = new Map<string, string>();
   deprecatedToUid = new Map<string, string>();
   inRefs = new Map<string, InRef[]>();
+  private inRefSlots = new Map<OutRef, number>();
   // Derived: collision key (folded mapped path) -> live uids claiming it. Never
   // serialized; rebuilt from entries on restore.
   private pathUids = new Map<string, Set<string>>();
@@ -358,6 +359,7 @@ export class Index {
     for (const dep of entry.deprecatedIds) this.deprecatedToUid.set(dep, entry.uid);
     for (const oref of entry.outRefs) {
       const rows = this.inRefs.get(oref.ref) ?? [];
+      this.inRefSlots.set(oref, rows.length);
       rows.push({ sourceUid: entry.uid, outRef: oref });
       this.inRefs.set(oref.ref, rows);
     }
@@ -375,15 +377,18 @@ export class Index {
     for (const dep of entry.deprecatedIds) {
       if (this.deprecatedToUid.get(dep) === uid) this.deprecatedToUid.delete(dep);
     }
-    // Drop only the refs THIS node contributed as a source. Inbound refs that other
-    // (surviving) nodes contributed pointing at this node's ids must persist — they
-    // are still on disk and become dangling.
-    for (const ref of new Set(entry.outRefs.map((o) => o.ref))) {
-      const rows = this.inRefs.get(ref);
-      if (rows === undefined) continue;
-      const kept = rows.filter((r) => r.sourceUid !== uid);
-      if (kept.length > 0) this.inRefs.set(ref, kept);
-      else this.inRefs.delete(ref);
+    // Buckets are unordered. Fill each gap from the tail so a rename never
+    // filters a shared bucket once per referrer. The moved row may be ours too.
+    for (const oref of entry.outRefs) {
+      const rows = this.inRefs.get(oref.ref) as InRef[];
+      const slot = this.inRefSlots.get(oref) as number;
+      this.inRefSlots.delete(oref);
+      const last = rows.pop() as InRef;
+      if (slot < rows.length) {
+        rows[slot] = last;
+        this.inRefSlots.set(last.outRef, slot);
+      }
+      if (rows.length === 0) this.inRefs.delete(oref.ref);
     }
   }
 

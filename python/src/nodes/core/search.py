@@ -63,6 +63,8 @@ class SearchIndex:
         self.postings: dict[str, dict[str, tuple[int, int]]] = {}  # term -> uid -> (title_tf, body_tf)
         self.lengths: dict[str, tuple[int, int]] = {}              # uid -> (title_len, body_len)
         self.id_by_uid: dict[str, str] = {}
+        # Derived on insert and restore, including an empty list for tokenless documents.
+        self._terms_by_uid: dict[str, list[str]] = {}
         self._total_title = 0
         self._total_body = 0
 
@@ -93,7 +95,9 @@ class SearchIndex:
         body_tokens = tokenize(node.body)
         title_counts = self._counts(title_tokens)
         body_counts = self._counts(body_tokens)
-        for term in title_counts.keys() | body_counts.keys():
+        terms = list(title_counts.keys() | body_counts.keys())
+        self._terms_by_uid[node.uid] = terms
+        for term in terms:
             self.postings.setdefault(term, {})[node.uid] = (
                 title_counts.get(term, 0),
                 body_counts.get(term, 0),
@@ -143,6 +147,7 @@ class SearchIndex:
         if set(lengths) != set(id_by_uid):
             raise ValueError("search snapshot: lengths/id_by_uid uid sets differ")
         postings: dict[str, dict[str, tuple[int, int]]] = {}
+        idx._terms_by_uid = {uid: [] for uid in lengths}
         for term, docs in postings_raw.items():
             if not isinstance(term, str):
                 raise ValueError("search snapshot: posting term must be a string")
@@ -168,6 +173,7 @@ class SearchIndex:
                         f"search snapshot: posting tf for term {term!r} uid {uid!r} exceeds field length"
                     )
                 bucket[uid] = tf_pair
+                idx._terms_by_uid[uid].append(term)
             postings[term] = bucket
         idx.postings = postings
         idx.lengths = lengths
@@ -244,8 +250,8 @@ class SearchIndex:
         self._total_title -= lengths[0]
         self._total_body -= lengths[1]
         del self.id_by_uid[uid]
-        for term, docs in list(self.postings.items()):
-            if uid in docs:
-                del docs[uid]
-                if not docs:
-                    del self.postings[term]
+        for term in self._terms_by_uid.pop(uid):
+            docs = self.postings[term]
+            del docs[uid]
+            if not docs:
+                del self.postings[term]

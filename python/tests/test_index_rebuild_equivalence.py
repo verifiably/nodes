@@ -89,3 +89,47 @@ def test_rebuild_equivalence_after_overwrite(tmp_path):
     n.relations = [relates_to("topic:a", "topic:y")]  # change outbound refs
     c.add(n)  # same uid+id overwrite
     _assert_equivalent(c)
+
+
+def test_rename_visits_shared_buckets_linearly(tmp_path):
+    c = Corpus(tmp_path)
+    c.add(Node(id="topic:x", kind="topic", title="X", relations=[relates_to("topic:x", "topic:x")]))
+    for i in range(16):
+        ref = f"note:r{i}"
+        c.add(Node(
+            id=ref, uid=ref, kind="note", title=ref,
+            relations=[relates_to(ref, "topic:x"), relates_to(ref, "topic:shared")],
+            facets={"membership": {"members": ["topic:x", "topic:x"]}},
+        ))
+    c.add(Node(
+        id="note:other", kind="note", title="Other",
+        relations=[relates_to("note:other", "topic:shared"), relates_to("note:other", "topic:y")],
+    ))
+    c.flush_index()
+    c = Corpus(tmp_path)
+
+    # Count source reads across successive filters, even if the list itself is replaced.
+    visits = 0
+
+    class CountedRow:
+        def __init__(self, row):
+            self.row = row
+            self.out_ref = row.out_ref
+
+        @property
+        def source_uid(self):
+            nonlocal visits
+            visits += 1
+            return self.row.source_uid
+
+    degree = len(c.index.in_refs["topic:x"])
+    for key in ("topic:x", "topic:shared"):
+        c.index.in_refs[key] = [CountedRow(r) for r in c.index.in_refs[key]]
+
+    c.rename("topic:x", "topic:y")
+    assert visits <= 3 * degree
+    assert len(c.inbound("topic:y")) == 18
+    _assert_equivalent(c)
+    c.delete("note:other")  # remove a surviving row that may have moved
+    c.rename("topic:y", "topic:z")
+    _assert_equivalent(c)

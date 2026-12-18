@@ -105,4 +105,55 @@ describe("Index rebuild equivalence", () => {
     c.add(node); // same uid + id overwrite
     assertEquivalent(c);
   });
+
+  it("visits shared buckets linearly on rename", () => {
+    let c = new Corpus(root);
+    c.add(makeNode({ id: "topic:x", kind: "topic", title: "X", relations: [relatesTo("topic:x", "topic:x")] }));
+    for (let i = 0; i < 16; i++) {
+      const id = `note:r${i}`;
+      c.add(
+        makeNode({
+          id,
+          uid: id,
+          kind: "note",
+          title: id,
+          relations: [relatesTo(id, "topic:x"), relatesTo(id, "topic:shared")],
+          facets: { membership: { members: ["topic:x", "topic:x"] } },
+        }),
+      );
+    }
+    c.add(
+      makeNode({
+        id: "note:other",
+        kind: "note",
+        title: "Other",
+        relations: [relatesTo("note:other", "topic:shared"), relatesTo("note:other", "topic:y")],
+      }),
+    );
+    c.flushIndex();
+    c = new Corpus(root);
+
+    // Count source reads across successive filters, even if the array itself is replaced.
+    let visits = 0;
+    const degree = c.index.inRefs.get("topic:x")?.length ?? 0;
+    for (const key of ["topic:x", "topic:shared"]) {
+      for (const row of c.index.inRefs.get(key) ?? []) {
+        const uid = row.sourceUid;
+        Object.defineProperty(row, "sourceUid", {
+          get() {
+            visits++;
+            return uid;
+          },
+        });
+      }
+    }
+
+    c.rename("topic:x", "topic:y");
+    expect(visits).toBeLessThanOrEqual(3 * degree);
+    expect(c.inbound("topic:y")).toHaveLength(18);
+    assertEquivalent(c);
+    c.delete("note:other"); // remove a surviving row that may have moved
+    c.rename("topic:y", "topic:z");
+    assertEquivalent(c);
+  });
 });

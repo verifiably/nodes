@@ -95,6 +95,8 @@ export class SearchIndex {
   postings = new Map<string, Map<string, [number, number]>>(); // term -> uid -> [titleTf, bodyTf]
   lengths = new Map<string, [number, number]>(); // uid -> [titleLen, bodyLen]
   idByUid = new Map<string, string>();
+  // Derived on insert and restore, including an empty list for tokenless documents.
+  private termsByUid = new Map<string, string[]>();
   totalTitle = 0;
   totalBody = 0;
 
@@ -125,7 +127,8 @@ export class SearchIndex {
     const bodyTokens = tokenize(node.body);
     const titleCounts = SearchIndex.counts(titleTokens);
     const bodyCounts = SearchIndex.counts(bodyTokens);
-    const terms = new Set<string>([...titleCounts.keys(), ...bodyCounts.keys()]);
+    const terms = [...new Set([...titleCounts.keys(), ...bodyCounts.keys()])];
+    this.termsByUid.set(node.uid, terms);
     for (const term of terms) {
       let docs = this.postings.get(term);
       if (docs === undefined) {
@@ -170,8 +173,10 @@ export class SearchIndex {
     if (typeof raw.postings !== "object" || raw.postings === null) {
       throw new Error("search snapshot: postings must be an object");
     }
+    const idx = new SearchIndex();
     const lengths = new Map<string, [number, number]>();
     for (const [uid, v] of Object.entries(raw.lengths as Record<string, unknown>)) {
+      idx.termsByUid.set(uid, []);
       lengths.set(uid, nonNegativeIntPair(v, `search snapshot: length for uid ${JSON.stringify(uid)}`));
     }
     const idByUid = new Map<string, string>();
@@ -209,10 +214,10 @@ export class SearchIndex {
           );
         }
         bucket.set(uid, tfPair);
+        (idx.termsByUid.get(uid) as string[]).push(term);
       }
       postings.set(term, bucket);
     }
-    const idx = new SearchIndex();
     idx.postings = postings;
     idx.lengths = lengths;
     idx.idByUid = idByUid;
@@ -282,12 +287,12 @@ export class SearchIndex {
     this.totalBody -= lengths[1];
     this.lengths.delete(uid);
     this.idByUid.delete(uid);
-    for (const [term, docs] of [...this.postings]) {
-      if (docs.has(uid)) {
-        docs.delete(uid);
-        if (docs.size === 0) this.postings.delete(term);
-      }
+    for (const term of this.termsByUid.get(uid) as string[]) {
+      const docs = this.postings.get(term) as Map<string, [number, number]>;
+      docs.delete(uid);
+      if (docs.size === 0) this.postings.delete(term);
     }
+    this.termsByUid.delete(uid);
   }
 }
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import ValidationError as PydanticValidationError
@@ -34,6 +34,7 @@ class OutRef:
     ref: str
     role: Role
     relation: Relation | None = None  # present iff role startswith "relation_"
+    _in_ref_slot: int = field(init=False, repr=False, compare=False)
 
 
 @dataclass
@@ -345,7 +346,9 @@ class Index:
         for dep in entry.deprecated_ids:
             self.deprecated_to_uid[dep] = entry.uid
         for oref in entry.out_refs:
-            self.in_refs.setdefault(oref.ref, []).append(InRef(source_uid=entry.uid, out_ref=oref))
+            rows = self.in_refs.setdefault(oref.ref, [])
+            oref._in_ref_slot = len(rows)
+            rows.append(InRef(source_uid=entry.uid, out_ref=oref))
 
     def _drop(self, uid: str) -> None:
         entry = self.by_uid.pop(uid, None)
@@ -361,15 +364,17 @@ class Index:
         for dep in entry.deprecated_ids:
             if self.deprecated_to_uid.get(dep) == uid:
                 del self.deprecated_to_uid[dep]
-        for ref in {oref.ref for oref in entry.out_refs}:
-            rows = self.in_refs.get(ref)
-            if rows is None:
-                continue
-            kept = [r for r in rows if r.source_uid != uid]
-            if kept:
-                self.in_refs[ref] = kept
-            else:
-                del self.in_refs[ref]
+        # Buckets are unordered. Fill each gap from the tail so a rename never
+        # filters a shared bucket once per referrer. The moved row may be ours too.
+        for oref in entry.out_refs:
+            rows = self.in_refs[oref.ref]
+            slot = oref._in_ref_slot
+            last = rows.pop()
+            if slot < len(rows):
+                rows[slot] = last
+                last.out_ref._in_ref_slot = slot
+            if not rows:
+                del self.in_refs[oref.ref]
 
     def _refs_for_uid(self, uid: str) -> list[str]:
         entry = self.by_uid[uid]
