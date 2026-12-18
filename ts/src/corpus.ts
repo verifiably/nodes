@@ -375,9 +375,6 @@ export class Corpus {
     const path = pathForNodeId(node.id);
     this.assertNotReserved(path, node.uid, [node.id, ...node.deprecatedIds]);
     const prepared = this.prepareVector(node);
-    if (this.vectorIndex !== undefined && !isPreparedVector(prepared)) {
-      throw new Error(`missing prepared vector for ${JSON.stringify(node.id)}`);
-    }
     const data = Buffer.from(nodeToMarkdown(node), "utf-8");
     // assertAddable guarantees a live uid holds this same id: matching pair → replace.
     const plan: WriteOp[] = this.index.byUid.has(node.uid)
@@ -501,14 +498,6 @@ export class Corpus {
     // 5b. Prepare the renamed node's + referrers' vectors (fail before any disk write).
     const prepared = this.prepareVector(node);
     const preparedReferrers = referrers.map((r) => this.prepareVector(r));
-    if (
-      this.vectorIndex !== undefined &&
-      (!isPreparedVector(prepared) ||
-        preparedReferrers.length !== referrers.length ||
-        preparedReferrers.some((item) => !isPreparedVector(item)))
-    ) {
-      throw new Error("missing prepared vector before write execution");
-    }
 
     // 6. Plan: create new → delete old → replace referrers.
     const nodeData = Buffer.from(nodeToMarkdown(node), "utf-8");

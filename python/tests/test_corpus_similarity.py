@@ -229,7 +229,7 @@ def test_add_missing_prepared_vector_fails_before_execute(tmp_path, monkeypatch)
     assert c.vector_index is not None
     monkeypatch.setattr(c.vector_index, "prepare", lambda *_args, **_kwargs: None)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="vector preparation returned invalid payload"):
         c.add(Node(id="topic:dog", kind="topic", title="dog", body="canine"))
 
     assert len(executors[0].plans) == plans_before
@@ -266,7 +266,7 @@ def test_rename_missing_prepared_vector_for_node_or_referrer_fails_before_execut
     plans_before = len(executors[0].plans)
     files_before = _all_files(tmp_path)
     monkeypatch.setattr(c.vector_index, "prepare", lambda *_args, **_kwargs: None)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="vector preparation returned invalid payload"):
         c.rename("topic:cat", "topic:kitten")
     assert len(executors[0].plans) == plans_before
     assert _all_files(tmp_path) == files_before
@@ -280,7 +280,7 @@ def test_rename_missing_prepared_vector_for_node_or_referrer_fails_before_execut
         return real_prepare(node, embedder, cache)
 
     monkeypatch.setattr(c.vector_index, "prepare", drop_referrer)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="vector preparation returned invalid payload"):
         c.rename("topic:cat", "topic:kitten")
     assert len(executors[0].plans) == plans_before
     assert _all_files(tmp_path) == files_before

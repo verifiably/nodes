@@ -302,8 +302,6 @@ class Corpus:
         path = path_for_node_id(node.id)
         self._assert_not_reserved(path, node.uid, (node.id, *node.deprecated_ids))
         prepared = self._prepare_vector(node)
-        if self.vector_index is not None and not isinstance(prepared, _PreparedVector):
-            raise RuntimeError(f"missing prepared vector for {node.id!r}")
         data = node_to_markdown(node).encode("utf-8")
         # assert_addable guarantees a live uid holds this same id: matching pair → replace.
         plan: list[WriteOp]
@@ -424,12 +422,6 @@ class Corpus:
         # --- prepare similarity vector (fail before any disk write) ---
         prepared = self._prepare_vector(node)
         prepared_referrers = [self._prepare_vector(referrer) for referrer in referrers]
-        if self.vector_index is not None and (
-            not isinstance(prepared, _PreparedVector)
-            or len(prepared_referrers) != len(referrers)
-            or any(not isinstance(item, _PreparedVector) for item in prepared_referrers)
-        ):
-            raise RuntimeError("missing prepared vector before write execution")
 
         # --- plan: create new → delete old → replace referrers ---
         node_data = node_to_markdown(node).encode("utf-8")
@@ -452,7 +444,7 @@ class Corpus:
         # --- execute, then update in-memory state only after it returns ---
         self.executor.execute(plan)
         self._commit_to_indexes(node, prepared)
-        for referrer, prepared_referrer in zip(referrers, prepared_referrers):
+        for referrer, prepared_referrer in zip(referrers, prepared_referrers, strict=True):
             self._commit_to_indexes(referrer, prepared_referrer)
         if new_rel_path != old_rel_path:
             self.manifest.pop(old_rel_path, None)

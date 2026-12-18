@@ -193,10 +193,13 @@ describe("Corpus similarity (opt-in)", () => {
     if (c.vectorIndex === undefined) throw new Error("test requires vectorIndex");
     vi.spyOn(c.vectorIndex, "prepare").mockImplementation(() => undefined as never);
 
-    expect(() => c.add(makeNode({ id: "topic:dog", kind: "topic", title: "dog" }))).toThrow();
+    expect(() => c.add(makeNode({ id: "topic:dog", kind: "topic", title: "dog" }))).toThrow(
+      /vector preparation returned invalid payload/,
+    );
     expect(executors[0].plans.length).toBe(plansBefore);
     expect(existsSync(join(root, "topic", "dog.md"))).toBe(false);
     expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.index.resolveUid("topic:dog")).toBeNull();
     expect(c.search("dog")).toEqual([]);
     expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
   });
@@ -224,7 +227,7 @@ describe("Corpus similarity (opt-in)", () => {
 
     // Missing prepared vector for renamed node itself.
     const spy = vi.spyOn(c.vectorIndex, "prepare").mockImplementation(() => undefined as never);
-    expect(() => c.rename("topic:cat", "topic:feline")).toThrow();
+    expect(() => c.rename("topic:cat", "topic:feline")).toThrow(/vector preparation returned invalid payload/);
     expect(executors[0].plans.length).toBe(plansBefore);
     expect(listAllFiles(root)).toEqual(filesBefore);
     expect(c.index.resolveUid("topic:cat")).not.toBeNull();
@@ -235,7 +238,7 @@ describe("Corpus similarity (opt-in)", () => {
       if (node.id === "topic:dog") return undefined as never;
       return realPrepare(node, embedder, cache);
     });
-    expect(() => c.rename("topic:cat", "topic:feline")).toThrow();
+    expect(() => c.rename("topic:cat", "topic:feline")).toThrow(/vector preparation returned invalid payload/);
     expect(executors[0].plans.length).toBe(plansBefore);
     expect(listAllFiles(root)).toEqual(filesBefore);
     expect(c.index.resolveUid("topic:cat")).not.toBeNull();
@@ -267,6 +270,7 @@ describe("Corpus similarity (opt-in)", () => {
 
     expect(calls.length).toBe(callsBefore);
     expect(c.similar("topic:dog").map((h) => h.id)).toEqual(["topic:feline"]);
+    expect(c.queryVector([1, 0.1, 0, 0], 1).map((h) => h.id)).toEqual(["topic:feline"]);
     expect(c.get("topic:dog").relations[0].target).toBe("topic:feline");
   });
 });
