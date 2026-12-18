@@ -30,6 +30,21 @@ implements [standard](docs/STANDARD.md) 4.0 and is unreleased, so APIs added sin
 [test guide](docs/test-execution-policy.md#without-the-maintainers-host-tools)
 describes.
 
+### Moving from 0.2.0
+
+`main` drops these names that 0.2.0 exported. Changes to the format itself are listed
+under [Versions](docs/STANDARD.md#versions) in the standard.
+
+- `tag_to_relation` (Python) and `tagToRelation` (TypeScript) are gone. Resolve the tag
+  in your own code: strip the leading `#` characters, look the name up in your alias map
+  exactly as written and then lowercased, and raise `RefError` when neither matches.
+  Then call `relates_to(source, target)` or `relatesTo(source, target)`.
+- In Python, import `read_json` and `write_json_atomic` from `nodes.core.paths` instead
+  of `nodes.core.snapshot`, and `RESERVED_NAMESPACE` from `nodes.core.paths` instead of
+  `nodes.core.write_plan`. The old modules no longer export them: a type checker reports
+  the old imports even though they still run. The TypeScript package root exports all
+  three names as before.
+
 ## Usage
 
 A corpus is a directory; add a node, and a fresh `Corpus` over the same directory reads

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { RefError } from "./errors.js";
 
 export const RELATES_TO = "relatesTo";
 
@@ -35,13 +34,4 @@ export function toSerialized(rel: Relation, containerId: string): Record<string,
 
 export function relatesTo(source: string, target: string): Relation {
   return RelationSchema.parse({ source, predicate: RELATES_TO, target });
-}
-
-export function tagToRelation(source: string, tag: string, aliasMap: Record<string, string>): Relation {
-  const name = tag.replace(/^#+/, "");
-  const target = aliasMap[name] ?? aliasMap[name.toLowerCase()];
-  if (target === undefined) {
-    throw new RefError(`tag ${JSON.stringify(tag)} does not resolve to a known node`);
-  }
-  return relatesTo(source, target);
 }

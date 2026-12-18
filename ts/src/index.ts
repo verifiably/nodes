@@ -20,7 +20,6 @@ export {
   type Relation,
   fromSerialized,
   relatesTo,
-  tagToRelation,
   toSerialized,
 } from "./relations.js";
 export {

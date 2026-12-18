@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import pytest
-
-from nodes.core.errors import RefError
-from nodes.core.relations import RELATES_TO, Relation, relates_to, tag_to_relation
+from nodes.core.relations import RELATES_TO, Relation, relates_to
 
 
 def test_node_relation_roundtrip_drops_source():
@@ -30,13 +27,3 @@ def test_relates_to_sugar():
     rel = relates_to("topic:a", "topic:b")
     assert rel.predicate == RELATES_TO
     assert rel.source == "topic:a" and rel.target == "topic:b"
-
-
-def test_tag_resolves_via_alias_map():
-    rel = tag_to_relation("thought:a", "#biology", {"biology": "topic:biology"})
-    assert rel == relates_to("thought:a", "topic:biology")
-
-
-def test_tag_unresolved_raises():
-    with pytest.raises(RefError):
-        tag_to_relation("thought:a", "#missing", {})

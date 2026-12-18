@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from nodes.core.errors import RefError
+__all__ = ["RELATES_TO", "Relation", "relates_to"]
 
 RELATES_TO = "relatesTo"
 
@@ -47,11 +47,3 @@ class Relation(BaseModel):
 
 def relates_to(source: str, target: str) -> Relation:
     return Relation(source=source, predicate=RELATES_TO, target=target)
-
-
-def tag_to_relation(source: str, tag: str, alias_map: dict[str, str]) -> Relation:
-    name = tag.lstrip("#")
-    target = alias_map.get(name) or alias_map.get(name.lower())
-    if target is None:
-        raise RefError(f"tag {tag!r} does not resolve to a known node")
-    return relates_to(source, target)

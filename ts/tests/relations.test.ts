@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RefError } from "../src/errors.js";
-import { RELATES_TO, fromSerialized, relatesTo, tagToRelation, toSerialized } from "../src/relations.js";
+import { RELATES_TO, fromSerialized, relatesTo, toSerialized } from "../src/relations.js";
 
 describe("relations", () => {
   it("relatesTo builds a normalized relatesTo edge", () => {
@@ -41,14 +40,5 @@ describe("relations", () => {
       weight: 0.5,
       attrs: { k: 1 },
     });
-  });
-
-  it("tagToRelation resolves #alias case-insensitively", () => {
-    const r = tagToRelation("a:1", "#Polycomb", { polycomb: "topic:polycomb" });
-    expect(r.target).toBe("topic:polycomb");
-  });
-
-  it("tagToRelation throws RefError on an unknown tag", () => {
-    expect(() => tagToRelation("a:1", "#nope", {})).toThrow(RefError);
   });
 });
