@@ -79,7 +79,7 @@ describe("Corpus similarity (opt-in)", () => {
     // "ghost\n\n" is absent from the table -> embed throws inside add's prepare, before writeFile
     expect(() => c.add(makeNode({ id: "topic:ghost", kind: "topic", title: "ghost" }))).toThrow();
     expect(existsSync(join(root, "topic", "ghost.md"))).toBe(false);
-    expect(listAllFiles(root)).toEqual([]);
+    expect(readdirSync(root)).toEqual([]);
     expect(c.all()).toEqual([]); // no file written
     expect(() => c.get("topic:ghost")).toThrow(); // not in the structural index either
   });
@@ -100,6 +100,7 @@ describe("Corpus similarity (opt-in)", () => {
     expect(existsSync(join(root, "topic", "bad-dim.md"))).toBe(false);
     expect(existsSync(cacheFile)).toBe(false);
     expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.search("bad")).toEqual([]);
     expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
     expect(() => c.get("topic:bad-dim")).toThrow();
 
@@ -126,6 +127,7 @@ describe("Corpus similarity (opt-in)", () => {
     expect(existsSync(join(root, "topic", "zero.md"))).toBe(false);
     expect(existsSync(cacheFile)).toBe(false);
     expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.search("zero")).toEqual([]);
     expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
     expect(() => c.get("topic:zero")).toThrow();
 
@@ -134,6 +136,26 @@ describe("Corpus similarity (opt-in)", () => {
     c.add(bad);
     expect(existsSync(join(root, "topic", "zero.md"))).toBe(true);
     expect(existsSync(cacheFile)).toBe(true);
+  });
+
+  it("failing add on non-finite vector writes neither node file nor vector cache entry", () => {
+    const table = new Map<string, Vector>([
+      ["cat\n\n", [1, 0]],
+      ["nan vec\n\nfresh", [Number.NaN, 1]],
+    ]);
+    const c = new Corpus(root, undefined, new TableEmbedder(table));
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    const filesBefore = listAllFiles(root);
+
+    const bad = makeNode({ id: "topic:nan", kind: "topic", title: "nan vec", body: "fresh" });
+    const cacheFile = join(root, ".nodes-index", "vectors", "test-v1", `${textHash(embedText(bad))}.json`);
+
+    expect(() => c.add(bad)).toThrow(TypeError);
+    expect(existsSync(join(root, "topic", "nan.md"))).toBe(false);
+    expect(existsSync(cacheFile)).toBe(false);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.search("nan")).toEqual([]);
+    expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
   });
 
   it("failing add on zero-norm vector on empty corpus writes no files or directories", () => {

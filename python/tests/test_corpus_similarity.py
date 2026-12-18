@@ -174,6 +174,30 @@ def test_failed_add_zero_norm_on_empty_corpus_writes_no_files(tmp_path):
     assert list(tmp_path.rglob("*")) == []
 
 
+@pytest.mark.parametrize("bad_vec", [(float("nan"), 1.0), (True, 1.0)])
+def test_failed_add_nonfinite_or_bool_writes_neither_node_nor_cache(tmp_path, bad_vec):
+    table = {
+        "cat\n\nfeline": PET,
+        "invalid vec\n\nfresh": bad_vec,
+    }
+    c = Corpus(tmp_path, embedder=DictEmbedder(table))
+    c.add(Node(id="topic:cat", kind="topic", title="cat", body="feline"))
+    files_before = _all_files(tmp_path)
+
+    bad = Node(id="topic:invalid", kind="topic", title="invalid vec", body="fresh")
+    cache_file = tmp_path / ".nodes-index" / "vectors" / "stub-v1" / f"{text_hash(embed_text(bad))}.json"
+
+    with pytest.raises(ValueError):
+        c.add(bad)
+
+    assert not (tmp_path / "topic" / "invalid.md").exists()
+    assert not cache_file.exists()
+    assert _all_files(tmp_path) == files_before
+    assert c.index.resolve_uid("topic:invalid") is None
+    assert c.search("invalid") == []
+    assert [n.id for n in c.all()] == ["topic:cat"]
+
+
 def test_failed_rename_vector_leaves_corpus_unmutated(tmp_path):
     c = Corpus(tmp_path, embedder=_embedder())
     _seed(c)
