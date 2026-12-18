@@ -15,7 +15,7 @@ from nodes.core.paths import path_for_node_id
 from nodes.core.registry import Registry
 from nodes.core.search import SearchHit, SearchIndex
 from nodes.core.shapes import EDGES, KEYS, MEMBERSHIP, ORDER
-from nodes.core.similarity import Embedder, SimilarHit, Vector, VectorCache, VectorIndex
+from nodes.core.similarity import Embedder, SimilarHit, Vector, VectorCache, VectorIndex, _PreparedVector
 from nodes.core.snapshot import (
     CorpusFile,
     ManifestEntry,
@@ -127,8 +127,32 @@ class Corpus:
         else:
             self._reconcile(snap)
 
-    def _rel_path(self, node_id: str) -> str:
-        return self.store.path_for(node_id).relative_to(self.store.root).as_posix()
+    def _remove_from_indexes(self, uid: str) -> None:
+        self.index.remove(uid)
+        self.search_index.remove(uid)
+        if self.vector_index is not None:
+            self.vector_index.remove(uid)
+
+    def _prepare_vector(self, node: Node) -> _PreparedVector | None:
+        if self.vector_index is None:
+            return None
+        if self.embedder is None or self.vector_cache is None:
+            raise RuntimeError("vector_index is configured without embedder and vector_cache")
+        prepared = self.vector_index.prepare(node, self.embedder, self.vector_cache)
+        if not isinstance(prepared, _PreparedVector):
+            raise RuntimeError(f"vector preparation returned invalid payload for {node.id!r}")
+        return prepared
+
+    def _commit_to_indexes(self, node: Node, prepared: _PreparedVector | None) -> None:
+        self.index.upsert(node)
+        self.search_index.upsert(node)
+        if self.vector_index is not None and prepared is not None:
+            self.vector_index.commit(node, prepared)
+
+    def _require_vector_index(self) -> VectorIndex:
+        if self.vector_index is None:
+            raise EmbedderRequiredError("similarity requires Corpus(embedder=...)")
+        return self.vector_index
 
     def _record_manifest(self, path: str, data: bytes, uid: str) -> None:
         self.manifest[path] = ManifestEntry(path=path, sha256=hash_bytes(data), uid=uid)
@@ -247,10 +271,7 @@ class Corpus:
             if path not in current:
                 drops.append(m.uid)
         for uid in drops:
-            self.index.remove(uid)
-            self.search_index.remove(uid)
-            if self.vector_index is not None:
-                self.vector_index.remove(uid)
+            self._remove_from_indexes(uid)
         # Kept = every entry still in the index (unchanged files); its path is in the old manifest.
         path_by_uid = {m.uid: m.path for m in snap.manifest}
         kept = [
@@ -259,23 +280,14 @@ class Corpus:
         ]
         excluded, evicted = self._admit_identities(kept, [_claimant(p, n) for p, _, n in changed])
         for uid in evicted:
-            self.index.remove(uid)
-            self.search_index.remove(uid)
-            if self.vector_index is not None:
-                self.vector_index.remove(uid)
+            self._remove_from_indexes(uid)
             new_manifest.pop(path_by_uid[uid], None)
         for path, sha, node in changed:
             if path in excluded:
                 continue
             self.index.assert_identity_claims(node)  # holds by construction; guards the invariant
-            prepared = None
-            if self.vector_index is not None:
-                assert self.embedder is not None and self.vector_cache is not None
-                prepared = self.vector_index.prepare(node, self.embedder, self.vector_cache)
-            self.index.upsert(node)
-            self.search_index.upsert(node)
-            if self.vector_index is not None and prepared is not None:
-                self.vector_index.commit(node, prepared)
+            prepared = self._prepare_vector(node)
+            self._commit_to_indexes(node, prepared)
             new_manifest[path] = ManifestEntry(path=path, sha256=sha, uid=node.uid)
         self.manifest = new_manifest
 
@@ -287,12 +299,11 @@ class Corpus:
         if self.registry is not None:
             self.registry.validate(node)
         self.index.assert_addable(node)
-        path = self._rel_path(node.id)
+        path = path_for_node_id(node.id)
         self._assert_not_reserved(path, node.uid, (node.id, *node.deprecated_ids))
-        prepared = None
-        if self.vector_index is not None:
-            assert self.embedder is not None and self.vector_cache is not None
-            prepared = self.vector_index.prepare(node, self.embedder, self.vector_cache)
+        prepared = self._prepare_vector(node)
+        if self.vector_index is not None and not isinstance(prepared, _PreparedVector):
+            raise RuntimeError(f"missing prepared vector for {node.id!r}")
         data = node_to_markdown(node).encode("utf-8")
         # assert_addable guarantees a live uid holds this same id: matching pair → replace.
         plan: list[WriteOp]
@@ -301,18 +312,12 @@ class Corpus:
         else:
             plan = [CreateOp(path=path, content=data)]
         self.executor.execute(plan)
-        self.index.upsert(node)
-        self.search_index.upsert(node)
-        if self.vector_index is not None and prepared is not None:
-            self.vector_index.commit(node, prepared)
+        self._commit_to_indexes(node, prepared)
         self._record_manifest(path, data, node.uid)
         return node
 
     def get(self, ref: str) -> Node:
-        uid = self.index.resolve_uid(ref)
-        if uid is None:
-            raise RefError(f"no node resolves ref {ref!r}")
-        return self.store.read_file(self.index.by_uid[uid].id)
+        return self.store.read_file(self.index.by_uid[self._require_uid(ref)].id)
 
     def resolve(self, ref: str) -> Node:
         return self.get(ref)
@@ -321,12 +326,9 @@ class Corpus:
         uid = self.index.id_to_uid.get(node_id)
         if uid is None:
             raise RefError(f"no live node at {node_id!r}")
-        path = self._rel_path(node_id)
+        path = path_for_node_id(node_id)
         self.executor.execute([DeleteOp(path=path, expected_digest=self.manifest[path].sha256)])
-        self.index.remove(uid)
-        self.search_index.remove(uid)
-        if self.vector_index is not None:
-            self.vector_index.remove(uid)
+        self._remove_from_indexes(uid)
         self.manifest.pop(path, None)
 
     def all(self) -> list[Node]:
@@ -371,20 +373,16 @@ class Corpus:
         return self.search_index.search(query, limit)
 
     def similar(self, ref: str, k: int | None = None) -> list[SimilarHit]:
-        if self.vector_index is None:
-            raise EmbedderRequiredError("similarity requires Corpus(embedder=...)")
-        return self.vector_index.similar(self._require_uid(ref), k)
+        return self._require_vector_index().similar(self._require_uid(ref), k)
 
     def query_vector(self, vec: Vector, k: int | None = None) -> list[SimilarHit]:
-        if self.vector_index is None:
-            raise EmbedderRequiredError("similarity requires Corpus(embedder=...)")
-        return self.vector_index.query_vector(vec, k)
+        return self._require_vector_index().query_vector(vec, k)
 
     def similar_text(self, text: str, k: int | None = None) -> list[SimilarHit]:
-        if self.vector_index is None:
-            raise EmbedderRequiredError("similarity requires Corpus(embedder=...)")
-        assert self.embedder is not None
-        return self.vector_index.similar_text(text, self.embedder, k)
+        vector_index = self._require_vector_index()
+        if self.embedder is None:
+            raise RuntimeError("vector_index is configured without embedder")
+        return vector_index.similar_text(text, self.embedder, k)
 
     def rename(self, old_id: str, new_id: str) -> Node:
         if old_id not in self.index.id_to_uid:
@@ -396,8 +394,8 @@ class Corpus:
         # Path admission before any preparation: a differently spelled same-key
         # destination is refused; the source's own exact mapped path is a replace.
         self.index.assert_path_available(uid, new_id)
-        new_rel_path = self._rel_path(new_id)
-        old_rel_path = self._rel_path(old_id)
+        new_rel_path = path_for_node_id(new_id)
+        old_rel_path = path_for_node_id(old_id)
         self._assert_not_reserved(new_rel_path if new_rel_path != old_rel_path else None, None, (new_id,))
         referrer_uids = {ir.source_uid for ir in self.index.in_refs.get(old_id, [])}
 
@@ -424,13 +422,14 @@ class Corpus:
                 self.registry.validate(referrer)
 
         # --- prepare similarity vector (fail before any disk write) ---
-        prepared = None
-        prepared_referrers = []
-        if self.vector_index is not None:
-            assert self.embedder is not None and self.vector_cache is not None
-            prepared = self.vector_index.prepare(node, self.embedder, self.vector_cache)
-            for referrer in referrers:
-                prepared_referrers.append(self.vector_index.prepare(referrer, self.embedder, self.vector_cache))
+        prepared = self._prepare_vector(node)
+        prepared_referrers = [self._prepare_vector(referrer) for referrer in referrers]
+        if self.vector_index is not None and (
+            not isinstance(prepared, _PreparedVector)
+            or len(prepared_referrers) != len(referrers)
+            or any(not isinstance(item, _PreparedVector) for item in prepared_referrers)
+        ):
+            raise RuntimeError("missing prepared vector before write execution")
 
         # --- plan: create new → delete old → replace referrers ---
         node_data = node_to_markdown(node).encode("utf-8")
@@ -445,22 +444,16 @@ class Corpus:
             )
         referrer_writes: list[tuple[str, bytes]] = []
         for referrer in referrers:
-            rpath = self._rel_path(referrer.id)
+            rpath = path_for_node_id(referrer.id)
             rdata = node_to_markdown(referrer).encode("utf-8")
             plan.append(ReplaceOp(path=rpath, content=rdata, expected_digest=self.manifest[rpath].sha256))
             referrer_writes.append((rpath, rdata))
 
         # --- execute, then update in-memory state only after it returns ---
         self.executor.execute(plan)
-        self.index.upsert(node)
-        self.search_index.upsert(node)
-        if self.vector_index is not None and prepared is not None:
-            self.vector_index.commit(node, prepared)
-        for i, referrer in enumerate(referrers):
-            self.index.upsert(referrer)
-            self.search_index.upsert(referrer)
-            if self.vector_index is not None:
-                self.vector_index.commit(referrer, prepared_referrers[i])
+        self._commit_to_indexes(node, prepared)
+        for referrer, prepared_referrer in zip(referrers, prepared_referrers):
+            self._commit_to_indexes(referrer, prepared_referrer)
         if new_rel_path != old_rel_path:
             self.manifest.pop(old_rel_path, None)
         self._record_manifest(new_rel_path, node_data, node.uid)

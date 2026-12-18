@@ -1,11 +1,13 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Corpus } from "../src/corpus.js";
 import { EmbedderRequiredError } from "../src/errors.js";
 import { makeNode } from "../src/node.js";
+import { relatesTo } from "../src/relations.js";
 import { type Embedder, type Vector, embedText, textHash } from "../src/similarity.js";
+import { RecordingExecutor } from "./_executors.js";
 
 function listAllFiles(dir: string, base = dir): string[] {
   const out: string[] = [];
@@ -175,5 +177,96 @@ describe("Corpus similarity (opt-in)", () => {
     expect(hits[0].id).toBe("topic:feline");
     expect(hits.map((h) => h.id)).toContain("topic:feline");
     expect(hits.map((h) => h.id)).not.toContain("topic:cat");
+  });
+
+  it("add rejects missing prepared vector before executor.execute", () => {
+    const executors: RecordingExecutor[] = [];
+    const c = new Corpus(root, undefined, new TableEmbedder(TABLE), (r) => {
+      const ex = new RecordingExecutor(r);
+      executors.push(ex);
+      return ex;
+    });
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    const plansBefore = executors[0].plans.length;
+    const filesBefore = listAllFiles(root);
+
+    if (c.vectorIndex === undefined) throw new Error("test requires vectorIndex");
+    vi.spyOn(c.vectorIndex, "prepare").mockImplementation(() => undefined as never);
+
+    expect(() => c.add(makeNode({ id: "topic:dog", kind: "topic", title: "dog" }))).toThrow();
+    expect(executors[0].plans.length).toBe(plansBefore);
+    expect(existsSync(join(root, "topic", "dog.md"))).toBe(false);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.search("dog")).toEqual([]);
+    expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
+  });
+
+  it("rename rejects missing prepared vector for node or referrer before executor.execute", () => {
+    const executors: RecordingExecutor[] = [];
+    const c = new Corpus(root, undefined, new TableEmbedder(TABLE), (r) => {
+      const ex = new RecordingExecutor(r);
+      executors.push(ex);
+      return ex;
+    });
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    c.add(
+      makeNode({
+        id: "topic:dog",
+        kind: "topic",
+        title: "dog",
+        relations: [relatesTo("topic:dog", "topic:cat")],
+      }),
+    );
+    if (c.vectorIndex === undefined) throw new Error("test requires vectorIndex");
+    const realPrepare = c.vectorIndex.prepare.bind(c.vectorIndex);
+    const plansBefore = executors[0].plans.length;
+    const filesBefore = listAllFiles(root);
+
+    // Missing prepared vector for renamed node itself.
+    const spy = vi.spyOn(c.vectorIndex, "prepare").mockImplementation(() => undefined as never);
+    expect(() => c.rename("topic:cat", "topic:feline")).toThrow();
+    expect(executors[0].plans.length).toBe(plansBefore);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.index.resolveUid("topic:cat")).not.toBeNull();
+    expect(c.index.resolveUid("topic:feline")).toBeNull();
+
+    // Missing prepared vector for a referrer (renamed node succeeds).
+    spy.mockImplementation((node, embedder, cache) => {
+      if (node.id === "topic:dog") return undefined as never;
+      return realPrepare(node, embedder, cache);
+    });
+    expect(() => c.rename("topic:cat", "topic:feline")).toThrow();
+    expect(executors[0].plans.length).toBe(plansBefore);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.index.resolveUid("topic:cat")).not.toBeNull();
+    expect(c.index.resolveUid("topic:feline")).toBeNull();
+    expect(c.get("topic:dog").relations[0].target).toBe("topic:cat");
+  });
+
+  it("rename with a referrer preserves id-only vector refresh without re-embedding", () => {
+    const calls: string[][] = [];
+    class CountingEmbedder extends TableEmbedder {
+      override embed(texts: string[]): Vector[] {
+        calls.push([...texts]);
+        return super.embed(texts);
+      }
+    }
+    const c = new Corpus(root, undefined, new CountingEmbedder(TABLE));
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    c.add(
+      makeNode({
+        id: "topic:dog",
+        kind: "topic",
+        title: "dog",
+        relations: [relatesTo("topic:dog", "topic:cat")],
+      }),
+    );
+    const callsBefore = calls.length;
+
+    c.rename("topic:cat", "topic:feline");
+
+    expect(calls.length).toBe(callsBefore);
+    expect(c.similar("topic:dog").map((h) => h.id)).toEqual(["topic:feline"]);
+    expect(c.get("topic:dog").relations[0].target).toBe("topic:feline");
   });
 });

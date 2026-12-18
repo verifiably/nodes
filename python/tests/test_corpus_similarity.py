@@ -5,7 +5,9 @@ import pytest
 from nodes.core.corpus import Corpus
 from nodes.core.errors import EmbedderRequiredError
 from nodes.core.node import Node
+from nodes.core.relations import relates_to
 from nodes.core.similarity import embed_text, text_hash
+from tests._executors import RecordingExecutor
 
 
 class DictEmbedder:
@@ -209,3 +211,109 @@ def test_failed_rename_vector_leaves_corpus_unmutated(tmp_path):
     assert c.index.resolve_uid("topic:cat") is not None
     assert c.index.resolve_uid("topic:kitten") is None
     assert [n.id for n in c.all()].count("topic:cat") == 1
+
+
+def test_add_missing_prepared_vector_fails_before_execute(tmp_path, monkeypatch):
+    executors: list[RecordingExecutor] = []
+
+    def factory(root):
+        ex = RecordingExecutor(root)
+        executors.append(ex)
+        return ex
+
+    c = Corpus(tmp_path, embedder=_embedder(), executor_factory=factory)
+    c.add(Node(id="topic:cat", kind="topic", title="cat", body="feline"))
+    plans_before = len(executors[0].plans)
+    files_before = _all_files(tmp_path)
+
+    assert c.vector_index is not None
+    monkeypatch.setattr(c.vector_index, "prepare", lambda *_args, **_kwargs: None)
+
+    with pytest.raises(RuntimeError):
+        c.add(Node(id="topic:dog", kind="topic", title="dog", body="canine"))
+
+    assert len(executors[0].plans) == plans_before
+    assert not (tmp_path / "topic" / "dog.md").exists()
+    assert _all_files(tmp_path) == files_before
+    assert c.index.resolve_uid("topic:dog") is None
+    assert c.search("dog") == []
+    assert [n.id for n in c.all()] == ["topic:cat"]
+
+
+def test_rename_missing_prepared_vector_for_node_or_referrer_fails_before_execute(tmp_path, monkeypatch):
+    executors: list[RecordingExecutor] = []
+
+    def factory(root):
+        ex = RecordingExecutor(root)
+        executors.append(ex)
+        return ex
+
+    c = Corpus(tmp_path, embedder=_embedder(), executor_factory=factory)
+    c.add(Node(id="topic:cat", kind="topic", title="cat", body="feline"))
+    c.add(
+        Node(
+            id="topic:dog",
+            kind="topic",
+            title="dog",
+            body="canine",
+            relations=[relates_to("topic:dog", "topic:cat")],
+        )
+    )
+    assert c.vector_index is not None
+    real_prepare = c.vector_index.prepare
+
+    # Missing prepared vector for renamed node itself.
+    plans_before = len(executors[0].plans)
+    files_before = _all_files(tmp_path)
+    monkeypatch.setattr(c.vector_index, "prepare", lambda *_args, **_kwargs: None)
+    with pytest.raises(RuntimeError):
+        c.rename("topic:cat", "topic:kitten")
+    assert len(executors[0].plans) == plans_before
+    assert _all_files(tmp_path) == files_before
+    assert c.index.resolve_uid("topic:cat") is not None
+    assert c.index.resolve_uid("topic:kitten") is None
+
+    # Missing prepared vector for a referrer (renamed node succeeds).
+    def drop_referrer(node, embedder, cache):
+        if node.id == "topic:dog":
+            return None
+        return real_prepare(node, embedder, cache)
+
+    monkeypatch.setattr(c.vector_index, "prepare", drop_referrer)
+    with pytest.raises(RuntimeError):
+        c.rename("topic:cat", "topic:kitten")
+    assert len(executors[0].plans) == plans_before
+    assert _all_files(tmp_path) == files_before
+    assert c.index.resolve_uid("topic:cat") is not None
+    assert c.index.resolve_uid("topic:kitten") is None
+    assert c.get("topic:dog").relations[0].target == "topic:cat"
+
+
+def test_rename_with_referrer_uses_id_only_refresh_without_reembedding(tmp_path):
+    calls: list[list[str]] = []
+
+    class CountingEmbedder(DictEmbedder):
+        def embed(self, texts):
+            calls.append(list(texts))
+            return super().embed(texts)
+
+    embedder = CountingEmbedder({"cat\n\nfeline": PET, "dog\n\ncanine": PET2})
+    c = Corpus(tmp_path, embedder=embedder)
+    c.add(Node(id="topic:cat", kind="topic", title="cat", body="feline"))
+    c.add(
+        Node(
+            id="topic:dog",
+            kind="topic",
+            title="dog",
+            body="canine",
+            relations=[relates_to("topic:dog", "topic:cat")],
+        )
+    )
+    calls_before = len(calls)
+
+    c.rename("topic:cat", "topic:kitten")
+
+    assert len(calls) == calls_before
+    assert [h.id for h in c.similar("topic:dog")] == ["topic:kitten"]
+    assert [h.id for h in c.query_vector(PET, k=1)] == ["topic:kitten"]
+    assert c.get("topic:dog").relations[0].target == "topic:kitten"

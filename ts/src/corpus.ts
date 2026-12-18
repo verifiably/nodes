@@ -94,6 +94,16 @@ const claimant = (path: string, node: Node): Claimant => ({
   deprecatedIds: [...new Set(node.deprecatedIds.filter((d) => d !== node.id))],
 });
 
+type PreparedVector = ReturnType<VectorIndex["prepare"]>;
+
+function isPreparedVector(value: unknown): value is PreparedVector {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.textHash === "string" && typeof v.namespace === "string" && (v.vector === null || Array.isArray(v.vector))
+  );
+}
+
 export class Corpus {
   readonly store: Store;
   readonly executor: WritePlanExecutor;
@@ -135,8 +145,37 @@ export class Corpus {
     else this.reconcile(snap);
   }
 
-  private relPath(nodeId: string): string {
-    return pathForNodeId(nodeId);
+  private removeFromIndexes(uid: string): void {
+    this.index.remove(uid);
+    this.searchIndex.remove(uid);
+    this.vectorIndex?.remove(uid);
+  }
+
+  private prepareVector(node: Node): PreparedVector | undefined {
+    if (this.vectorIndex === undefined) return undefined;
+    if (this.embedder === undefined || this.vectorCache === undefined) {
+      throw new Error("vectorIndex is configured without embedder and vectorCache");
+    }
+    const prepared = this.vectorIndex.prepare(node, this.embedder, this.vectorCache);
+    if (!isPreparedVector(prepared)) {
+      throw new Error(`vector preparation returned invalid payload for ${JSON.stringify(node.id)}`);
+    }
+    return prepared;
+  }
+
+  private commitToIndexes(node: Node, prepared: PreparedVector | undefined): void {
+    this.index.upsert(node);
+    this.searchIndex.upsert(node);
+    if (this.vectorIndex !== undefined && prepared !== undefined) {
+      this.vectorIndex.commit(node, prepared);
+    }
+  }
+
+  private requireVectorIndex(): VectorIndex {
+    if (this.vectorIndex === undefined) {
+      throw new EmbedderRequiredError("similarity requires Corpus(root, registry?, embedder)");
+    }
+    return this.vectorIndex;
   }
 
   private recordManifest(path: string, data: Buffer, uid: string): void {
@@ -285,9 +324,7 @@ export class Corpus {
       if (!current.has(path)) drops.push(m.uid); // deleted on disk
     }
     for (const uid of drops) {
-      this.index.remove(uid);
-      this.searchIndex.remove(uid);
-      this.vectorIndex?.remove(uid);
+      this.removeFromIndexes(uid);
     }
     // Kept = every entry still in the index (unchanged files); its path is in the old manifest.
     const pathByUid = new Map(snap.manifest.map((m) => [m.uid, m.path]));
@@ -302,21 +339,14 @@ export class Corpus {
       changed.map(({ path, node }) => claimant(path, node)),
     );
     for (const uid of evicted) {
-      this.index.remove(uid);
-      this.searchIndex.remove(uid);
-      this.vectorIndex?.remove(uid);
+      this.removeFromIndexes(uid);
       newManifest.delete(pathByUid.get(uid) as string);
     }
     for (const { path, sha256, node } of changed) {
       if (excluded.has(path)) continue;
       this.index.assertIdentityClaims(node); // holds by construction; guards the invariant
-      const prepared =
-        this.vectorIndex !== undefined
-          ? this.vectorIndex.prepare(node, this.embedder as Embedder, this.vectorCache as VectorCache)
-          : undefined;
-      this.index.upsert(node);
-      this.searchIndex.upsert(node);
-      if (this.vectorIndex !== undefined && prepared !== undefined) this.vectorIndex.commit(node, prepared);
+      const prepared = this.prepareVector(node);
+      this.commitToIndexes(node, prepared);
       newManifest.set(path, { path, sha256, uid: node.uid });
     }
     this.manifest = newManifest;
@@ -342,23 +372,19 @@ export class Corpus {
   add(node: Node): Node {
     if (this.registry !== undefined) this.registry.validate(node);
     this.index.assertAddable(node);
-    const path = this.relPath(node.id);
+    const path = pathForNodeId(node.id);
     this.assertNotReserved(path, node.uid, [node.id, ...node.deprecatedIds]);
-    const prepared =
-      this.vectorIndex !== undefined
-        ? this.vectorIndex.prepare(node, this.embedder as Embedder, this.vectorCache as VectorCache)
-        : undefined;
+    const prepared = this.prepareVector(node);
+    if (this.vectorIndex !== undefined && !isPreparedVector(prepared)) {
+      throw new Error(`missing prepared vector for ${JSON.stringify(node.id)}`);
+    }
     const data = Buffer.from(nodeToMarkdown(node), "utf-8");
     // assertAddable guarantees a live uid holds this same id: matching pair → replace.
     const plan: WriteOp[] = this.index.byUid.has(node.uid)
       ? [{ op: "replace", path, content: data, expectedDigest: this.manifestDigest(path) }]
       : [{ op: "create", path, content: data }];
     this.executor.execute(plan);
-    this.index.upsert(node);
-    this.searchIndex.upsert(node);
-    if (this.vectorIndex !== undefined && prepared !== undefined) {
-      this.vectorIndex.commit(node, prepared);
-    }
+    this.commitToIndexes(node, prepared);
     this.recordManifest(path, data, node.uid);
     return node;
   }
@@ -374,11 +400,9 @@ export class Corpus {
   delete(nodeId: string): void {
     const uid = this.index.idToUid.get(nodeId);
     if (uid === undefined) throw new RefError(`no live node at ${JSON.stringify(nodeId)}`);
-    const path = this.relPath(nodeId);
+    const path = pathForNodeId(nodeId);
     this.executor.execute([{ op: "delete", path, expectedDigest: this.manifestDigest(path) }]);
-    this.index.remove(uid);
-    this.searchIndex.remove(uid);
-    this.vectorIndex?.remove(uid);
+    this.removeFromIndexes(uid);
     this.manifest.delete(path);
   }
 
@@ -444,8 +468,8 @@ export class Corpus {
     // Path admission before any preparation: a differently spelled same-key
     // destination is refused; the source's own exact mapped path is a replace.
     this.index.assertPathAvailable(uid, newId);
-    const newRelPath = this.relPath(newId);
-    const oldRelPath = this.relPath(oldId);
+    const newRelPath = pathForNodeId(newId);
+    const oldRelPath = pathForNodeId(oldId);
     this.assertNotReserved(newRelPath !== oldRelPath ? newRelPath : null, null, [newId]);
 
     // 2. Snapshot the referrer set BEFORE any index mutation (upsert rewrites inRefs).
@@ -475,16 +499,16 @@ export class Corpus {
     }
 
     // 5b. Prepare the renamed node's + referrers' vectors (fail before any disk write).
-    const prepared =
-      this.vectorIndex !== undefined
-        ? this.vectorIndex.prepare(node, this.embedder as Embedder, this.vectorCache as VectorCache)
-        : undefined;
-    const preparedReferrers =
-      this.vectorIndex !== undefined
-        ? referrers.map((r) =>
-            (this.vectorIndex as VectorIndex).prepare(r, this.embedder as Embedder, this.vectorCache as VectorCache),
-          )
-        : [];
+    const prepared = this.prepareVector(node);
+    const preparedReferrers = referrers.map((r) => this.prepareVector(r));
+    if (
+      this.vectorIndex !== undefined &&
+      (!isPreparedVector(prepared) ||
+        preparedReferrers.length !== referrers.length ||
+        preparedReferrers.some((item) => !isPreparedVector(item)))
+    ) {
+      throw new Error("missing prepared vector before write execution");
+    }
 
     // 6. Plan: create new → delete old → replace referrers.
     const nodeData = Buffer.from(nodeToMarkdown(node), "utf-8");
@@ -503,7 +527,7 @@ export class Corpus {
     }
     const referrerWrites: Array<{ path: string; data: Buffer }> = [];
     for (const referrer of referrers) {
-      const rpath = this.relPath(referrer.id);
+      const rpath = pathForNodeId(referrer.id);
       const rdata = Buffer.from(nodeToMarkdown(referrer), "utf-8");
       plan.push({ op: "replace", path: rpath, content: rdata, expectedDigest: this.manifestDigest(rpath) });
       referrerWrites.push({ path: rpath, data: rdata });
@@ -511,16 +535,9 @@ export class Corpus {
 
     // 7. Execute, then update in-memory state only after it returns.
     this.executor.execute(plan);
-    this.index.upsert(node);
-    this.searchIndex.upsert(node);
-    if (this.vectorIndex !== undefined && prepared !== undefined) {
-      this.vectorIndex.commit(node, prepared);
-    }
+    this.commitToIndexes(node, prepared);
     for (let i = 0; i < referrers.length; i++) {
-      const referrer = referrers[i];
-      this.index.upsert(referrer);
-      this.searchIndex.upsert(referrer);
-      if (this.vectorIndex !== undefined) this.vectorIndex.commit(referrer, preparedReferrers[i]);
+      this.commitToIndexes(referrers[i], preparedReferrers[i]);
     }
     if (newRelPath !== oldRelPath) this.manifest.delete(oldRelPath);
     this.recordManifest(newRelPath, nodeData, node.uid);
@@ -589,23 +606,18 @@ export class Corpus {
   }
 
   similar(ref: string, k?: number): SimilarHit[] {
-    if (this.vectorIndex === undefined) {
-      throw new EmbedderRequiredError("similarity requires Corpus(root, registry?, embedder)");
-    }
-    return this.vectorIndex.similar(this.requireUid(ref), k);
+    return this.requireVectorIndex().similar(this.requireUid(ref), k);
   }
 
   queryVector(vec: Vector, k?: number): SimilarHit[] {
-    if (this.vectorIndex === undefined) {
-      throw new EmbedderRequiredError("similarity requires Corpus(root, registry?, embedder)");
-    }
-    return this.vectorIndex.queryVector(vec, k);
+    return this.requireVectorIndex().queryVector(vec, k);
   }
 
   similarText(text: string, k?: number): SimilarHit[] {
-    if (this.vectorIndex === undefined) {
-      throw new EmbedderRequiredError("similarity requires Corpus(root, registry?, embedder)");
+    const vectorIndex = this.requireVectorIndex();
+    if (this.embedder === undefined) {
+      throw new Error("vectorIndex is configured without embedder");
     }
-    return this.vectorIndex.similarText(text, this.embedder as Embedder, k);
+    return vectorIndex.similarText(text, this.embedder, k);
   }
 }
