@@ -40,7 +40,7 @@ it("retains actual Vitest module and skip evidence after tt exits", async () => 
       JSON.stringify({
         type: "module",
         scripts: {
-          test: "node node_modules/vitest/vitest.mjs run --maxWorkers=1 --minWorkers=1",
+          test: "node node_modules/vitest/vitest.mjs run --maxWorkers=1",
         },
       }),
     );
