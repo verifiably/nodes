@@ -123,8 +123,10 @@ function dropsSpacesLine(node: YamlNode, source: string): boolean {
   if (!isScalar(node) || (node.type !== "BLOCK_LITERAL" && node.type !== "BLOCK_FOLDED") || !node.range) return false;
   const text = source.slice(node.range[0]);
   if (!/^[|>][-+]?[1-9]/.test(text)) return false;
-  const content = source.slice(0, node.range[1]).replace(/[ \r\n]+$/, "");
-  const blanks = /^[ \r\n]*/.exec(source.slice(content.length))?.[0] ?? "";
+  // Found by index: an end-anchored pattern takes quadratic time on a long blank run.
+  let end = node.range[1];
+  while (end > 0 && " \r\n".includes(source.charAt(end - 1))) end--;
+  const blanks = /^[ \r\n]*/.exec(source.slice(end))?.[0] ?? "";
   return /\n +\r?\n/.test(blanks);
 }
 
@@ -231,6 +233,9 @@ function checkDocument(doc: Document.Parsed, source: string): void {
 const TAB_LEADING_LINE = /(?:^|\n) *\t/;
 /** A line of spaces alone, which `yaml` writes in a block scalar neither reader recovers. */
 const SPACE_ONLY_LINE = /(?:^|\n) +(?:\n|$)/;
+/** A multi-line string beginning with a space. Past the line width `yaml` folds its first
+ * line, which a folded scalar keeps as written, so both readers get an extra line break. */
+const SPACE_LED_LINES = /^ .*\n/s;
 
 // PyYAML's timestamp resolver also accepts an empty fractional part and wider offsets.
 const PYYAML_TIMESTAMP =
@@ -444,6 +449,7 @@ export function nodeToMarkdown(node: Node): string {
         (CONTROL.test(value) ||
           TAB_LEADING_LINE.test(value) ||
           SPACE_ONLY_LINE.test(value) ||
+          SPACE_LED_LINES.test(value) ||
           value === "=" ||
           PYYAML_TIMESTAMP.test(value))
       ) {

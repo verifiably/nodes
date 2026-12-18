@@ -735,6 +735,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   Python dropped (`|+` likewise in TypeScript). Every violation now raises
   `ValidationError`, where Python let `KeyError` and `AttributeError` through. Writers
   emit only what both read: TypeScript writes exponent numbers as `1.0e-7` and quotes
-  strings with space-only lines, Python quotes strings such as `1e3` and `08`, and both
-  escape the refused characters and refuse a value neither reads back. Both per-language
-  snapshot schema versions advance (§10).
+  multi-line strings that hold a space-only line or begin with a space (past the line
+  width it folded the latter so that both readers read another value), Python quotes
+  strings such as `1e3` and `08`, and both escape the refused characters and refuse a
+  value neither reads back. Both per-language snapshot schema versions advance (§10).

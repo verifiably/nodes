@@ -223,6 +223,14 @@ const emission = (): LastValueEntry[] =>
     })),
   );
 
+it.each([" ", "\n"])("reads a block scalar holding a long run of %j in linear time", (blank) => {
+  const run = blank.repeat(200_000);
+  const text = `---\nid: k:a\nuid: u\nkind: k\ntitle: |2-\n  T\n${run}  y\n---\n`;
+  const start = performance.now();
+  expect(nodeFromMarkdown(text).title).toBe(`T\n${run}y`);
+  expect(performance.now() - start).toBeLessThan(2000);
+});
+
 describe("the value ending the frontmatter", () => {
   it.each(LAST_VALUES)("round-trips %j", (value) => {
     for (const [position, node] of lastValueNodes(value)) {

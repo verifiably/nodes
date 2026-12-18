@@ -298,5 +298,15 @@
     "position": "title",
     "value": "T\n   ",
     "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: \"T\\n   \"\n---\n"
+  },
+  {
+    "position": "facet",
+    "value": " word word word word word word word word word word word word word word word word word word word word word word end\n\nSecond paragraph.",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: ' word word word word word word word word word word word word word word word\n      word word word word word word word end\n\n\n      Second paragraph.'\n---\n"
+  },
+  {
+    "position": "title",
+    "value": "T word word word word word word word word word word word word word word word word word word word word word word end\n\nSecond paragraph.",
+    "document": "---\nid: k:a\nuid: u\nkind: k\ntitle: 'T word word word word word word word word word word word word word word word\n  word word word word word word word end\n\n\n  Second paragraph.'\n---\n"
   }
 ]
