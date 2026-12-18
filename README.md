@@ -41,9 +41,9 @@ under [Versions](docs/STANDARD.md#versions) in the standard.
   Then call `relates_to(source, target)` or `relatesTo(source, target)`.
 - In Python, import `read_json` and `write_json_atomic` from `nodes.core.paths` instead
   of `nodes.core.snapshot`, and `RESERVED_NAMESPACE` from `nodes.core.paths` instead of
-  `nodes.core.write_plan`. The old modules no longer export them: a type checker reports
-  the old imports even though they still run. The TypeScript package root exports all
-  three names as before.
+  `nodes.core.write_plan`. The old imports still run but are no longer public. Pyright
+  reports them; mypy does so only with `--strict` or `--no-implicit-reexport`. The
+  TypeScript package root exports all three names as before.
 
 ## Usage
 
