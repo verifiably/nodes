@@ -237,7 +237,7 @@ export class VectorIndex {
     return idx;
   }
 
-  /** Resolve + validate the vector WITHOUT mutating index state (cache writes ok). */
+  /** Resolve + validate the vector WITHOUT mutating index state (writes cache only after validation). */
   prepare(node: Node, embedder: Embedder, cache: VectorCache): PreparedVector {
     const namespace = embedder.cacheNamespace;
     validateNamespace(namespace);
@@ -251,20 +251,26 @@ export class VectorIndex {
     if (this.hashByUid.get(node.uid) === h) {
       return { textHash: h, namespace, vector: null };
     }
-    let raw = cache.get(namespace, h);
-    if (raw === null) {
+    const cached = cache.get(namespace, h);
+    let raw: Vector;
+    if (cached === null) {
       const embedded = embedder.embed([text]);
       if (embedded.length !== 1) {
         throw new RangeError(`embedder returned ${embedded.length} vectors for 1 input`);
       }
       raw = embedded[0];
       validateFinite(raw);
-      cache.put(namespace, h, raw);
+    } else {
+      raw = cached;
     }
     if (this.dim !== null && raw.length !== this.dim) {
       throw new RangeError(`vector dim ${raw.length} != index dim ${this.dim}`);
     }
-    return { textHash: h, namespace, vector: normalize(raw) };
+    const normalized = normalize(raw);
+    if (cached === null) {
+      cache.put(namespace, h, raw);
+    }
+    return { textHash: h, namespace, vector: normalized };
   }
 
   /** Apply a prepared vector. Infallible: never throws on valid prepared input. */

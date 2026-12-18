@@ -4,7 +4,7 @@ import pytest
 
 from nodes.core.errors import CollisionError
 from nodes.core.node import Node
-from nodes.core.similarity import VectorCache, VectorIndex, embed_text
+from nodes.core.similarity import VectorCache, VectorIndex, embed_text, text_hash
 
 
 class DictEmbedder:
@@ -113,3 +113,49 @@ def test_empty_build_binds_namespace(tmp_path):
     idx = VectorIndex.build([], DictEmbedder({}, namespace="model-x"), VectorCache(tmp_path))
     assert idx.namespace == "model-x"
     assert idx.dim is None
+
+
+def test_dimension_mismatch_does_not_write_cache(tmp_path):
+    cache = VectorCache(tmp_path)
+    n1 = _node("topic:a", "a")
+    bad = _node("topic:bad-dim", "bad dim", body="fresh")
+    table = {embed_text(n1): (1.0, 0.0), embed_text(bad): (1.0, 0.0, 0.0)}
+    emb = DictEmbedder(table)
+    idx = VectorIndex.build([n1], emb, cache)
+
+    h = text_hash(embed_text(bad))
+    cache_file = tmp_path / ".nodes-index" / "vectors" / "stub-v1" / f"{h}.json"
+
+    with pytest.raises(ValueError):
+        idx.prepare(bad, emb, cache)
+    assert not cache_file.exists()
+    assert cache.get("stub-v1", h) is None
+
+    # Retrying after the embedder returns a valid vector succeeds (no poisoned cache entry).
+    table[embed_text(bad)] = (0.0, 1.0)
+    idx.upsert(bad, emb, cache)
+    assert cache_file.exists()
+    assert idx.vectors[bad.uid] == pytest.approx((0.0, 1.0))
+
+
+def test_zero_norm_does_not_write_cache(tmp_path):
+    cache = VectorCache(tmp_path)
+    n1 = _node("topic:a", "a")
+    bad = _node("topic:zero", "zero", body="fresh")
+    table = {embed_text(n1): (1.0, 0.0), embed_text(bad): (0.0, 0.0)}
+    emb = DictEmbedder(table)
+    idx = VectorIndex.build([n1], emb, cache)
+
+    h = text_hash(embed_text(bad))
+    cache_file = tmp_path / ".nodes-index" / "vectors" / "stub-v1" / f"{h}.json"
+
+    with pytest.raises(ValueError):
+        idx.prepare(bad, emb, cache)
+    assert not cache_file.exists()
+    assert cache.get("stub-v1", h) is None
+
+    # Retrying after the embedder returns a valid vector succeeds (no poisoned cache entry).
+    table[embed_text(bad)] = (0.0, 1.0)
+    idx.upsert(bad, emb, cache)
+    assert cache_file.exists()
+    assert idx.vectors[bad.uid] == pytest.approx((0.0, 1.0))

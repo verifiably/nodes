@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CollisionError } from "../src/errors.js";
 import { makeNode } from "../src/node.js";
-import { type Embedder, type Vector, VectorCache, VectorIndex } from "../src/similarity.js";
+import { type Embedder, type Vector, VectorCache, VectorIndex, embedText, textHash } from "../src/similarity.js";
 
 let root: string;
 beforeEach(() => {
@@ -124,5 +124,53 @@ describe("VectorIndex lifecycle", () => {
     expect(idx.vectors.has(cat.uid)).toBe(false);
     expect(idx.idByUid.has(cat.uid)).toBe(false);
     expect(idx.hashByUid.has(cat.uid)).toBe(false);
+  });
+
+  it("dimension mismatch does not write a cache file and allows clean retry", () => {
+    const cache = new VectorCache(root);
+    const cat = node("topic:cat", "cat");
+    const bad = node("topic:bad-dim", "bad dim", "fresh");
+    const table = new Map<string, Vector>([
+      [embedText(cat), [1, 0]],
+      [embedText(bad), [1, 0, 0]],
+    ]);
+    const emb = new TableEmbedder(table);
+    const idx = VectorIndex.build([cat], emb, cache);
+
+    const h = textHash(embedText(bad));
+    const cacheFile = join(root, ".nodes-index", "vectors", "test-v1", `${h}.json`);
+
+    expect(() => idx.prepare(bad, emb, cache)).toThrow(RangeError);
+    expect(existsSync(cacheFile)).toBe(false);
+    expect(cache.get("test-v1", h)).toBeNull();
+
+    table.set(embedText(bad), [0, 1]);
+    idx.upsert(bad, emb, cache);
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(idx.vectors.get(bad.uid)).toEqual([0, 1]);
+  });
+
+  it("zero-norm vector does not write a cache file and allows clean retry", () => {
+    const cache = new VectorCache(root);
+    const cat = node("topic:cat", "cat");
+    const bad = node("topic:zero", "zero", "fresh");
+    const table = new Map<string, Vector>([
+      [embedText(cat), [1, 0]],
+      [embedText(bad), [0, 0]],
+    ]);
+    const emb = new TableEmbedder(table);
+    const idx = VectorIndex.build([cat], emb, cache);
+
+    const h = textHash(embedText(bad));
+    const cacheFile = join(root, ".nodes-index", "vectors", "test-v1", `${h}.json`);
+
+    expect(() => idx.prepare(bad, emb, cache)).toThrow(RangeError);
+    expect(existsSync(cacheFile)).toBe(false);
+    expect(cache.get("test-v1", h)).toBeNull();
+
+    table.set(embedText(bad), [0, 1]);
+    idx.upsert(bad, emb, cache);
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(idx.vectors.get(bad.uid)).toEqual([0, 1]);
   });
 });

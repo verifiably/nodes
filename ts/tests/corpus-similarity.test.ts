@@ -1,11 +1,24 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Corpus } from "../src/corpus.js";
 import { EmbedderRequiredError } from "../src/errors.js";
 import { makeNode } from "../src/node.js";
-import type { Embedder, Vector } from "../src/similarity.js";
+import { type Embedder, type Vector, embedText, textHash } from "../src/similarity.js";
+
+function listAllFiles(dir: string, base = dir): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...listAllFiles(full, base));
+    } else if (entry.isFile()) {
+      out.push(relative(base, full).replaceAll("\\", "/"));
+    }
+  }
+  return out.sort();
+}
 
 let root: string;
 beforeEach(() => {
@@ -65,8 +78,69 @@ describe("Corpus similarity (opt-in)", () => {
     const c = new Corpus(root, undefined, new TableEmbedder(TABLE));
     // "ghost\n\n" is absent from the table -> embed throws inside add's prepare, before writeFile
     expect(() => c.add(makeNode({ id: "topic:ghost", kind: "topic", title: "ghost" }))).toThrow();
+    expect(existsSync(join(root, "topic", "ghost.md"))).toBe(false);
+    expect(listAllFiles(root)).toEqual([]);
     expect(c.all()).toEqual([]); // no file written
     expect(() => c.get("topic:ghost")).toThrow(); // not in the structural index either
+  });
+
+  it("failing add on dim mismatch writes neither node file nor vector cache entry", () => {
+    const table = new Map<string, Vector>([
+      ["cat\n\n", [1, 0]],
+      ["bad dim\n\nfresh", [1, 0, 0]],
+    ]);
+    const c = new Corpus(root, undefined, new TableEmbedder(table));
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    const filesBefore = listAllFiles(root);
+
+    const bad = makeNode({ id: "topic:bad-dim", kind: "topic", title: "bad dim", body: "fresh" });
+    const cacheFile = join(root, ".nodes-index", "vectors", "test-v1", `${textHash(embedText(bad))}.json`);
+
+    expect(() => c.add(bad)).toThrow(RangeError);
+    expect(existsSync(join(root, "topic", "bad-dim.md"))).toBe(false);
+    expect(existsSync(cacheFile)).toBe(false);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
+    expect(() => c.get("topic:bad-dim")).toThrow();
+
+    // Retrying after repairing the embedder succeeds (no poisoned cache file persisted).
+    table.set(embedText(bad), [0, 1]);
+    c.add(bad);
+    expect(existsSync(join(root, "topic", "bad-dim.md"))).toBe(true);
+    expect(existsSync(cacheFile)).toBe(true);
+  });
+
+  it("failing add on zero-norm vector writes neither node file nor vector cache entry", () => {
+    const table = new Map<string, Vector>([
+      ["cat\n\n", [1, 0]],
+      ["zero vec\n\nfresh", [0, 0]],
+    ]);
+    const c = new Corpus(root, undefined, new TableEmbedder(table));
+    c.add(makeNode({ id: "topic:cat", kind: "topic", title: "cat" }));
+    const filesBefore = listAllFiles(root);
+
+    const bad = makeNode({ id: "topic:zero", kind: "topic", title: "zero vec", body: "fresh" });
+    const cacheFile = join(root, ".nodes-index", "vectors", "test-v1", `${textHash(embedText(bad))}.json`);
+
+    expect(() => c.add(bad)).toThrow(RangeError);
+    expect(existsSync(join(root, "topic", "zero.md"))).toBe(false);
+    expect(existsSync(cacheFile)).toBe(false);
+    expect(listAllFiles(root)).toEqual(filesBefore);
+    expect(c.all().map((n) => n.id)).toEqual(["topic:cat"]);
+    expect(() => c.get("topic:zero")).toThrow();
+
+    // Retrying after repairing the embedder succeeds (no poisoned cache file persisted).
+    table.set(embedText(bad), [0, 1]);
+    c.add(bad);
+    expect(existsSync(join(root, "topic", "zero.md"))).toBe(true);
+    expect(existsSync(cacheFile)).toBe(true);
+  });
+
+  it("failing add on zero-norm vector on empty corpus writes no files or directories", () => {
+    const bad = makeNode({ id: "topic:zero", kind: "topic", title: "zero empty", body: "fresh" });
+    const c = new Corpus(root, undefined, new TableEmbedder(new Map([[embedText(bad), [0, 0]]])));
+    expect(() => c.add(bad)).toThrow(RangeError);
+    expect(readdirSync(root)).toEqual([]);
   });
 
   it("rename carries the new id into the vector index (no re-embed; same content)", () => {

@@ -235,7 +235,7 @@ class VectorIndex:
         return idx
 
     def prepare(self, node: Node, embedder: Embedder, cache: VectorCache) -> _PreparedVector:
-        """Resolve + validate the vector WITHOUT mutating index state (cache writes ok)."""
+        """Resolve + validate the vector WITHOUT mutating index state (writes cache only after validation)."""
         namespace = embedder.cache_namespace
         validate_namespace(namespace)
         if self.namespace is not None and namespace != self.namespace:
@@ -252,12 +252,14 @@ class VectorIndex:
             raw_values = tuple(embedded[0])
             _validate_finite(raw_values)
             raw: Vector = tuple(float(x) for x in raw_values)
-            cache.put(namespace, h, raw)
         else:
             raw = cached
         if self.dim is not None and len(raw) != self.dim:
             raise ValueError(f"vector dim {len(raw)} != index dim {self.dim}")
-        return _PreparedVector(text_hash=h, namespace=namespace, vector=_normalize(raw))
+        normalized = _normalize(raw)
+        if cached is None:
+            cache.put(namespace, h, raw)
+        return _PreparedVector(text_hash=h, namespace=namespace, vector=normalized)
 
     def commit(self, node: Node, prepared: _PreparedVector) -> None:
         """Apply a prepared vector. Infallible: never raises on valid prepared input."""
