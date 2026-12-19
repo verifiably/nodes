@@ -10,6 +10,7 @@ from pydantic import ValidationError as PydanticValidationError
 # libyaml is the parse floor's scanner (STANDARD §4.2): a PyYAML built without it fails
 # here, at import, not on the first parse.
 from yaml import CSafeLoader
+from yaml.events import CollectionEndEvent, CollectionStartEvent
 from yaml.nodes import MappingNode, ScalarNode
 from yaml.nodes import Node as Node_
 from yaml.tokens import (
@@ -67,6 +68,8 @@ _SHARED_SCALAR = re.compile(
 _YAML_12_NUMBER = re.compile(r"0o[0-7]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
 _YAML_12_TAG = "tag:verifiably,2026:yaml-1.2-number"
 _MAX_INTEGER = 2**53 - 1
+_MAX_NESTING_DEPTH = 64
+_TOO_DEEP = f"collections are nested more than {_MAX_NESTING_DEPTH} levels deep"
 
 
 def _malformed(message: str) -> ValidationError:
@@ -186,6 +189,26 @@ def _refuse_unportable_tokens(source: str) -> None:
             raise _malformed("a comment needs a space before its #")
 
 
+def _refuse_deep_nesting(source: str) -> None:
+    """Refuse collection nesting past `_MAX_NESTING_DEPTH` before `CSafeLoader` composes
+    on the C stack. Every collection consumes at least one `[`, `{`, `-`, `?` or `:`, so
+    a block with at most `_MAX_NESTING_DEPTH` of them cannot exceed the limit."""
+    if sum(source.count(c) for c in "[{:-?") <= _MAX_NESTING_DEPTH:
+        return
+    depth = 0
+    events = yaml.parse(source, Loader=CSafeLoader)
+    try:
+        for event in events:
+            if isinstance(event, CollectionStartEvent):
+                depth += 1
+                if depth > _MAX_NESTING_DEPTH:
+                    raise _malformed(_TOO_DEEP)
+            elif isinstance(event, CollectionEndEvent):
+                depth -= 1
+    finally:
+        events.close()
+
+
 def split_frontmatter(text: str) -> tuple[dict, str]:
     """Split a document into its frontmatter mapping and body. A document without a
     frontmatter block yields `{}`; invalid YAML or a non-mapping block is malformed."""
@@ -207,6 +230,7 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
         if pattern.search(lines):
             raise _malformed(reason)
     try:
+        _refuse_deep_nesting(source)
         if _MAYBE_UNPORTABLE_TOKEN.search(source):
             _refuse_unportable_tokens(source)
         # libyaml refuses every surrogate code point, raw or escaped (STANDARD §4.2); a
@@ -222,26 +246,51 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
     return fm, rest[idx + len(sep):]
 
 
-def _require_string_keys(value: object, path: set[int] | None = None) -> None:
+def _require_string_keys(
+    value: object,
+    path: set[int] | None = None,
+    depth: int = 0,
+    memo: dict[int, int] | None = None,
+) -> int:
     """Every mapping key at any depth is a string; YAML admits other scalars, the
     boundary does not (TypeScript's object keys would silently stringify them). A
     cyclic alias is malformed; `path` holds the ids of the containers being walked,
-    so a container reused on a sibling branch (a shared alias) is legal."""
+    so a container reused on a sibling branch (a shared alias) is legal. `memo`
+    caches each verified container's collection height so shared aliases validate in
+    linear time while bounding resolved nesting at `_MAX_NESTING_DEPTH`."""
     if not isinstance(value, (dict, list)):
-        return
+        return 0
     path = path if path is not None else set()
-    if id(value) in path:
+    memo = memo if memo is not None else {}
+    obj_id = id(value)
+    if obj_id in path:
         raise _malformed("frontmatter contains a cyclic alias")
-    path.add(id(value))
+    cached = memo.get(obj_id)
+    if cached is not None:
+        if depth + cached > _MAX_NESTING_DEPTH:
+            raise _malformed(_TOO_DEEP)
+        return cached
+    next_depth = depth + 1
+    if next_depth > _MAX_NESTING_DEPTH:
+        raise _malformed(_TOO_DEEP)
+    path.add(obj_id)
+    max_child = 0
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise _malformed(f"mapping key {key!r} must be a string")
-            _require_string_keys(item, path)
+            child_h = _require_string_keys(item, path, next_depth, memo)
+            if child_h > max_child:
+                max_child = child_h
     else:
         for item in value:
-            _require_string_keys(item, path)
-    path.remove(id(value))
+            child_h = _require_string_keys(item, path, next_depth, memo)
+            if child_h > max_child:
+                max_child = child_h
+    path.remove(obj_id)
+    height = 1 + max_child
+    memo[obj_id] = height
+    return height
 
 
 def _require_str(fm: dict, name: str) -> str:
@@ -355,25 +404,60 @@ def _is_plain_relatesto(rel: Relation, node_id: str) -> bool:
     )
 
 
-def _refuse_unreadable(value: object) -> None:
+def _refuse_unreadable(value: object, depth: int = 0, memo: dict[int, int] | None = None) -> int:
     """Refuse a value the readers would refuse or change (STANDARD §4.2), which PyYAML
-    would write: a surrogate as an escape, a date unquoted, an integer past 2^53-1."""
+    would write: a surrogate as an escape, a date unquoted, an integer past 2^53-1, or a
+    collection nested past `_MAX_NESTING_DEPTH`."""
     if isinstance(value, str):
         if _SURROGATE.search(value):
             raise ValidationError("node cannot be written: a string holds a surrogate code point")
-    elif isinstance(value, dict):
+        return 0
+    if isinstance(value, dict):
+        memo = memo if memo is not None else {}
+        obj_id = id(value)
+        cached = memo.get(obj_id)
+        if cached is not None:
+            if depth + cached > _MAX_NESTING_DEPTH:
+                raise ValidationError(f"node cannot be written: {_TOO_DEEP}")
+            return cached
+        next_depth = depth + 1
+        if next_depth > _MAX_NESTING_DEPTH:
+            raise ValidationError(f"node cannot be written: {_TOO_DEEP}")
+        max_child = 0
         for key, item in value.items():
             if not isinstance(key, str):
                 raise ValidationError(f"node cannot be written: mapping key {key!r} is not a string")
-            _refuse_unreadable(key)
-            _refuse_unreadable(item)
-    elif isinstance(value, (list, tuple)):
+            _refuse_unreadable(key, next_depth, memo)
+            child_h = _refuse_unreadable(item, next_depth, memo)
+            if child_h > max_child:
+                max_child = child_h
+        height = 1 + max_child
+        memo[obj_id] = height
+        return height
+    if isinstance(value, (list, tuple)):
+        memo = memo if memo is not None else {}
+        obj_id = id(value)
+        cached = memo.get(obj_id)
+        if cached is not None:
+            if depth + cached > _MAX_NESTING_DEPTH:
+                raise ValidationError(f"node cannot be written: {_TOO_DEEP}")
+            return cached
+        next_depth = depth + 1
+        if next_depth > _MAX_NESTING_DEPTH:
+            raise ValidationError(f"node cannot be written: {_TOO_DEEP}")
+        max_child = 0
         for item in value:
-            _refuse_unreadable(item)
-    elif isinstance(value, int) and abs(value) > _MAX_INTEGER:
+            child_h = _refuse_unreadable(item, next_depth, memo)
+            if child_h > max_child:
+                max_child = child_h
+        height = 1 + max_child
+        memo[obj_id] = height
+        return height
+    if isinstance(value, int) and abs(value) > _MAX_INTEGER:
         raise ValidationError(f"node cannot be written: the integer {value} is beyond 2^53-1")
-    elif value is not None and not isinstance(value, (int, float)):
+    if value is not None and not isinstance(value, (int, float)):
         raise ValidationError(f"node cannot be written: {value!r} is not a frontmatter value")
+    return 0
 
 
 def node_to_markdown(node: Node) -> str:

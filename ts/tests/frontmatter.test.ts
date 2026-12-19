@@ -191,6 +191,89 @@ it.each([new Date(0), 1n, new Map(), new Uint8Array(1)])("refuses to write %o, w
   expect(() => nodeToMarkdown(node)).toThrow(/cannot be written/);
 });
 
+function nestedLists(levels: number): unknown {
+  let value: unknown = 1;
+  for (let i = 0; i < levels; i++) value = [value];
+  return value;
+}
+
+function nestedMaps(levels: number): Record<string, unknown> {
+  let value: unknown = 1;
+  for (let i = 0; i < levels; i++) value = { a: value };
+  return value as Record<string, unknown>;
+}
+
+it.each([
+  ["closed-flow-seq-30k", `x: ${"[".repeat(30_000)}1${"]".repeat(30_000)}`],
+  ["tagged-and-flow-seq-30k", `y: !!str a\n    x: ${"[".repeat(30_000)}1${"]".repeat(30_000)}`],
+  ["unclosed-flow-seq-30k", `x: ${"[".repeat(30_000)}`],
+  ["flow-pair-15k", `x: ${"[a: ".repeat(15_000)}1${"]".repeat(15_000)}`],
+  ["block-seq-5k", `x:\n    ${"- ".repeat(5_000)}1`],
+  ["block-seq-3k-before-dedent", `x:\n    ${"- ".repeat(3_000)}1\ntitle2: T2`],
+  ["explicit-key-5k-before-dedent", `x:\n    ${"? ".repeat(5_000)}1\ntitle2: T2`],
+  [
+    "block-map-3k-before-dedent",
+    `${Array.from({ length: 3_000 }, (_, i) => `${i === 0 ? "" : "  ".repeat(i + 2)}m:`).join("\n")} 1\ntitle2: T2`,
+  ],
+])("refuses %s before composing", (_, payload) => {
+  const doc = `---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ${payload}\n---\n`;
+  expect(() => nodeFromMarkdown(doc)).toThrow(ValidationError);
+  expect(() => nodeFromMarkdown(doc)).toThrow(/nested more than 64/);
+});
+
+it("accepts writing 64 nested collections and refuses 65", () => {
+  const ok = makeNode({
+    id: "k:a",
+    uid: "u",
+    kind: "k",
+    title: "T",
+    facets: { f: { x: nestedLists(61) } },
+    relations: [{ source: "k:a", predicate: "p", target: "k:b", directed: true, weight: null, attrs: nestedMaps(61) }],
+  });
+  const reparsed = nodeFromMarkdown(nodeToMarkdown(ok));
+  expect(reparsed.facets).toEqual(ok.facets);
+  expect(reparsed.relations).toEqual(ok.relations);
+
+  const deepFacet = makeNode({ id: "k:a", uid: "u", kind: "k", title: "T", facets: { f: { x: nestedLists(62) } } });
+  expect(() => nodeToMarkdown(deepFacet)).toThrow(ValidationError);
+  expect(() => nodeToMarkdown(deepFacet)).toThrow(/cannot be written.*nested more than 64/);
+
+  const deepAttr = makeNode({
+    id: "k:a",
+    uid: "u",
+    kind: "k",
+    title: "T",
+    relations: [{ source: "k:a", predicate: "p", target: "k:b", directed: true, weight: null, attrs: nestedMaps(62) }],
+  });
+  expect(() => nodeToMarkdown(deepAttr)).toThrow(ValidationError);
+  expect(() => nodeToMarkdown(deepAttr)).toThrow(/cannot be written.*nested more than 64/);
+});
+
+it("reads and writes shared-reference chains and diamond aliases within the 64-level limit", () => {
+  let shared: unknown = [1];
+  const facet: Record<string, unknown> = { a0: shared };
+  for (let i = 1; i < 8; i++) {
+    shared = [shared];
+    facet[`a${i}`] = shared;
+  }
+  const node = makeNode({ id: "k:a", uid: "u", kind: "k", title: "T", facets: { f: facet } });
+  expect(nodeFromMarkdown(nodeToMarkdown(node)).facets).toEqual(node.facets);
+
+  const diamondLines = [
+    "    a0: &a0 [1, 1]",
+    ...Array.from({ length: 21 }, (_, i) => `    a${i + 1}: &a${i + 1} [*a${i}, *a${i}]`),
+  ];
+  const diamondOk = `---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n${diamondLines.join("\n")}\n---\n`;
+  const start = performance.now();
+  const parsed = nodeFromMarkdown(diamondOk);
+  expect(performance.now() - start).toBeLessThan(200);
+  expect((parsed.facets.f.a21 as unknown[]).length).toBe(2);
+
+  const diamond65 = `---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n${diamondLines.join("\n")}\n    deep: ${"[".repeat(40)}*a21${"]".repeat(40)}\n---\n`;
+  expect(() => nodeFromMarkdown(diamond65)).toThrow(ValidationError);
+  expect(() => nodeFromMarkdown(diamond65)).toThrow(/nested more than 64/);
+});
+
 const FIXTURES = fileURLToPath(new URL("../../fixtures/", import.meta.url));
 const readFixture = (name: string): unknown => JSON.parse(readFileSync(`${FIXTURES}${name}`, "utf-8"));
 

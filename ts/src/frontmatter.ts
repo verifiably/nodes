@@ -1,6 +1,8 @@
 import {
   type CST,
   Document,
+  Lexer,
+  Parser,
   type Scalar,
   type ScalarTag,
   type YAMLMap,
@@ -21,17 +23,40 @@ const isString = (v: unknown): v is string => typeof v === "string";
 const isMapping = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+const MAX_NESTING_DEPTH = 64;
+const TOO_DEEP = `collections are nested more than ${MAX_NESTING_DEPTH} levels deep`;
+
+interface PlainEntry {
+  out: unknown;
+  height: number;
+}
+
 /** Convert the typed-key tree to plain objects, refusing any non-string mapping key at
- * any depth (Python refuses the same; object keys would otherwise stringify silently)
- * and any cyclic alias. `path` holds the containers being walked, so a container
- * reused on a sibling branch (a shared alias) is legal. Objects are built through
+ * any depth (Python refuses the same; object keys would otherwise stringify silently),
+ * any cyclic alias, and any alias-expanded collection nesting past `MAX_NESTING_DEPTH`.
+ * `path` holds the containers being walked, so a container reused on a sibling branch (a
+ * shared alias) is legal; `memo` caches each converted container and its collection
+ * height so shared aliases validate in linear time. Objects are built through
  * `Object.fromEntries`, which defines own properties only — an assignment would let a
  * `__proto__` key reach the prototype setter. */
-function plain(value: unknown, path: Set<object> = new Set()): unknown {
-  if (!(value instanceof Map) && !Array.isArray(value)) return value;
+function plain(
+  value: unknown,
+  path: Set<object> = new Set(),
+  depth = 0,
+  memo: Map<object, PlainEntry> = new Map(),
+): PlainEntry {
+  if (!(value instanceof Map) && !Array.isArray(value)) return { out: value, height: 0 };
   if (path.has(value)) throw malformed("frontmatter contains a cyclic alias");
+  const cached = memo.get(value);
+  if (cached !== undefined) {
+    if (depth + cached.height > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+    return cached;
+  }
+  const nextDepth = depth + 1;
+  if (nextDepth > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
   path.add(value);
   let out: unknown;
+  let maxChild = 0;
   if (value instanceof Map) {
     const entries: Array<[string, unknown]> = [];
     for (const [key, item] of value) {
@@ -40,14 +65,24 @@ function plain(value: unknown, path: Set<object> = new Set()): unknown {
         const shown = typeof key === "object" && key !== null ? "a collection" : String(key);
         throw malformed(`mapping key ${shown} must be a string`);
       }
-      entries.push([key, plain(item, path)]);
+      const child = plain(item, path, nextDepth, memo);
+      if (child.height > maxChild) maxChild = child.height;
+      entries.push([key, child.out]);
     }
     out = Object.fromEntries(entries);
   } else {
-    out = value.map((item) => plain(item, path));
+    const items: unknown[] = [];
+    for (const item of value) {
+      const child = plain(item, path, nextDepth, memo);
+      if (child.height > maxChild) maxChild = child.height;
+      items.push(child.out);
+    }
+    out = items;
   }
   path.delete(value);
-  return out;
+  const entry: PlainEntry = { out, height: 1 + maxChild };
+  memo.set(value, entry);
+  return entry;
 }
 
 // Raw characters the two languages' parsers read differently (STANDARD §4.2). Both
@@ -242,27 +277,66 @@ const PYYAML_TIMESTAMP =
   /^\d{4}-\d{1,2}-\d{1,2}(?:[Tt]|[ \t]+)\d{1,2}:\d{2}:\d{2}(?:\.\d*)?(?:[ \t]*(?:Z|[+-]\d{1,2}(?::\d{2})?))?$/;
 
 /** Refuse a value the readers would refuse or change, which `yaml` would write: a
- * surrogate as a `\u` escape, a bigint past 2^53-1, or an object such as a `Date` that
- * comes back as something else. */
-function refuseUnreadable(value: unknown): void {
+ * surrogate as a `\u` escape, a bigint past 2^53-1, an object such as a `Date` that
+ * comes back as something else, or a collection nested past `MAX_NESTING_DEPTH`. */
+function refuseUnreadable(value: unknown, depth = 0, memo: Map<object, number> = new Map()): number {
   if (typeof value === "string") {
     if (LONE_SURROGATE.test(value)) {
       throw new ValidationError("node cannot be written: a string holds a surrogate code point");
     }
-  } else if (Array.isArray(value)) {
-    for (const item of value) refuseUnreadable(item);
-  } else if (typeof value === "object" && value !== null) {
+    return 0;
+  }
+  if (Array.isArray(value)) {
+    const cached = memo.get(value);
+    if (cached !== undefined) {
+      if (depth + cached > MAX_NESTING_DEPTH) {
+        throw new ValidationError(`node cannot be written: ${TOO_DEEP}`);
+      }
+      return cached;
+    }
+    const nextDepth = depth + 1;
+    if (nextDepth > MAX_NESTING_DEPTH) {
+      throw new ValidationError(`node cannot be written: ${TOO_DEEP}`);
+    }
+    let maxChild = 0;
+    for (const item of value) {
+      const childH = refuseUnreadable(item, nextDepth, memo);
+      if (childH > maxChild) maxChild = childH;
+    }
+    const height = 1 + maxChild;
+    memo.set(value, height);
+    return height;
+  }
+  if (typeof value === "object" && value !== null) {
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
       throw new ValidationError(`node cannot be written: a ${prototype.constructor.name} is not a frontmatter value`);
     }
-    for (const [key, item] of Object.entries(value)) {
-      refuseUnreadable(key);
-      refuseUnreadable(item);
+    const cached = memo.get(value);
+    if (cached !== undefined) {
+      if (depth + cached > MAX_NESTING_DEPTH) {
+        throw new ValidationError(`node cannot be written: ${TOO_DEEP}`);
+      }
+      return cached;
     }
-  } else if (typeof value === "bigint") {
+    const nextDepth = depth + 1;
+    if (nextDepth > MAX_NESTING_DEPTH) {
+      throw new ValidationError(`node cannot be written: ${TOO_DEEP}`);
+    }
+    let maxChild = 0;
+    for (const [key, item] of Object.entries(value)) {
+      refuseUnreadable(key, nextDepth, memo);
+      const childH = refuseUnreadable(item, nextDepth, memo);
+      if (childH > maxChild) maxChild = childH;
+    }
+    const height = 1 + maxChild;
+    memo.set(value, height);
+    return height;
+  }
+  if (typeof value === "bigint") {
     throw new ValidationError("node cannot be written: a bigint is not a frontmatter value");
   }
+  return 0;
 }
 
 /** Numbers `yaml` would write in a form only YAML 1.2 reads (`1e-7`), or as an integer
@@ -292,6 +366,79 @@ function escapesSurrogate(raw: string): boolean {
   return false;
 }
 
+function mayExceedNestingDepth(source: string): boolean {
+  let count = 0;
+  for (let i = 0; i < source.length; i++) {
+    const c = source.charCodeAt(i);
+    // '[' (91), '{' (123), '-' (45), '?' (63), ':' (58)
+    if ((c === 91 || c === 123 || c === 45 || c === 63 || c === 58) && ++count > MAX_NESTING_DEPTH) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Refuse collection nesting past `MAX_NESTING_DEPTH` iteratively over the CST before
+ * `parseDocument`'s recursive composer runs. `Lexer` feeds `Parser.next` one lexeme at a
+ * time so open collections on `parser.stack` never grow deep enough for a subsequent
+ * dedent's `this.pop()` generator recursion to overflow the call stack, and the CST walk
+ * afterward also counts single-pair mappings inside flow sequences. Every collection
+ * consumes at least one `[`, `{`, `-`, `?` or `:`, so blocks with at most
+ * `MAX_NESTING_DEPTH` of them skip the pass. */
+function refuseDeepNesting(source: string): void {
+  if (!mayExceedNestingDepth(source)) return;
+  const parser = new Parser();
+  const stack: Array<[CST.Token | null | undefined, number]> = [];
+  for (const lexeme of new Lexer().lex(source)) {
+    for (const token of parser.next(lexeme)) stack.push([token, 0]);
+    let openCollections = 0;
+    for (const frame of parser.stack) {
+      if (frame.type === "block-map" || frame.type === "block-seq" || frame.type === "flow-collection") {
+        openCollections++;
+        if (openCollections > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+      }
+    }
+  }
+  for (const token of parser.end()) stack.push([token, 0]);
+  while (stack.length > 0) {
+    const entry = stack.pop();
+    if (!entry || !entry[0]) continue;
+    const [token, parentDepth] = entry;
+    switch (token.type) {
+      case "document":
+        stack.push([token.value, parentDepth]);
+        break;
+      case "block-map": {
+        const depth = parentDepth + 1;
+        if (depth > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+        for (const item of token.items) stack.push([item.key, depth], [item.value, depth]);
+        break;
+      }
+      case "block-seq": {
+        const depth = parentDepth + 1;
+        if (depth > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+        for (const item of token.items) stack.push([item.value, depth]);
+        break;
+      }
+      case "flow-collection": {
+        const depth = parentDepth + 1;
+        if (depth > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+        const isSeq = token.start.source === "[";
+        for (const item of token.items) {
+          const pairInSeq =
+            isSeq &&
+            ((item.sep?.some((t) => t.type === "map-value-ind") ?? false) ||
+              item.start.some((t) => t.type === "explicit-key-ind"));
+          const itemDepth = pairInSeq ? depth + 1 : depth;
+          if (itemDepth > MAX_NESTING_DEPTH) throw malformed(TOO_DEEP);
+          stack.push([item.key, itemDepth], [item.value, itemDepth]);
+        }
+        break;
+      }
+    }
+  }
+}
+
 export function splitFrontmatter(text: string): [Record<string, unknown>, string] {
   let nl: string;
   if (text.startsWith("---\r\n")) nl = "\r\n";
@@ -308,6 +455,7 @@ export function splitFrontmatter(text: string): [Record<string, unknown>, string
   for (const [pattern, reason] of REFUSED_SOURCE) {
     if (pattern.test(source)) throw malformed(reason);
   }
+  refuseDeepNesting(source);
   const doc = parseDocument(source, { keepSourceTokens: true });
   // `yaml`'s default `uniqueKeys` reports a repeated scalar key among these errors.
   if (doc.errors.length > 0) {
@@ -318,11 +466,13 @@ export function splitFrontmatter(text: string): [Record<string, unknown>, string
   try {
     // mapAsMap keeps key scalars typed, so a numeric key is visible; toJS also resolves
     // aliases and throws a raw ReferenceError on an undefined one — a document error.
-    raw = doc.toJS({ mapAsMap: true });
+    // maxAliasCount is disabled because yaml's default 2^k chain heuristic rejects valid
+    // <=64-deep linear chains and writer emissions; plain() bounds depth with memoization.
+    raw = doc.toJS({ mapAsMap: true, maxAliasCount: -1 });
   } catch (e) {
     throw new ValidationError(`invalid frontmatter YAML: ${(e as Error).message}`);
   }
-  const fm = raw === null || raw === undefined ? {} : plain(raw);
+  const fm = raw === null || raw === undefined ? {} : plain(raw).out;
   if (!isMapping(fm)) throw new ValidationError("malformed frontmatter: frontmatter must be a mapping");
   return [fm, rest.slice(idx + sep.length)];
 }

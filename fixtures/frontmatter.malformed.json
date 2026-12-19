@@ -98,7 +98,16 @@
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f: {x: 1}\n  g: {x: 2}\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a: &k x\n    *k : 2\n---\n",
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  g: {a: &k x}\n  f: {*k : 1}\n  h: {*k : 2}\n---\n",
-    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f: {x: 1}\r\n  g: {x: 2}\r\n---\r\n"
+    "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f: {x: 1}\r\n  g: {x: 2}\r\n---\r\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: 1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x:\n    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a:\n      a:\n        a:\n          a:\n            a:\n              a:\n                a:\n                  a:\n                    a:\n                      a:\n                        a:\n                          a:\n                            a:\n                              a:\n                                a:\n                                  a:\n                                    a:\n                                      a:\n                                        a:\n                                          a:\n                                            a:\n                                              a:\n                                                a:\n                                                  a:\n                                                    a:\n                                                      a:\n                                                        a:\n                                                          a:\n                                                            a:\n                                                              a:\n                                                                a:\n                                                                  a:\n                                                                    a:\n                                                                      a:\n                                                                        a:\n                                                                          a:\n                                                                            a:\n                                                                              a:\n                                                                                a:\n                                                                                  a:\n                                                                                    a:\n                                                                                      a:\n                                                                                        a:\n                                                                                          a:\n                                                                                            a:\n                                                                                              a:\n                                                                                                a:\n                                                                                                  a:\n                                                                                                    a:\n                                                                                                      a:\n                                                                                                        a:\n                                                                                                          a:\n                                                                                                            a:\n                                                                                                              a:\n                                                                                                                a:\n                                                                                                                  a:\n                                                                                                                    a:\n                                                                                                                      a:\n                                                                                                                        a:\n                                                                                                                          a:\n                                                                                                                            a:\n                                                                                                                              a: 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a:\n    - k:\n      - k:\n        - k:\n          - k:\n            - k:\n              - k:\n                - k:\n                  - k:\n                    - k:\n                      - k:\n                        - k:\n                          - k:\n                            - k:\n                              - k:\n                                - k:\n                                  - k:\n                                    - k:\n                                      - k:\n                                        - k:\n                                          - k:\n                                            - k:\n                                              - k:\n                                                - k:\n                                                  - k:\n                                                    - k:\n                                                      - k:\n                                                        - k:\n                                                          - k:\n                                                            - k:\n                                                              - k:\n                                                                - 1\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a0: &a0 [[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]\n    a1: &a1 [[[[[[[[[[[[[[[*a0]]]]]]]]]]]]]]]\n    a2: &a2 [[[[[[[[[[[[[[[*a1]]]]]]]]]]]]]]]\n    a3: [[[[[[[[[[[[[[[[*a2]]]]]]]]]]]]]]]]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a0: &a0 [1]\n    a1: &a1 [*a0]\n    a2: &a2 [*a1]\n    a3: &a3 [*a2]\n    a4: &a4 [*a3]\n    a5: &a5 [*a4]\n    a6: &a6 [*a5]\n    a7: &a7 [*a6]\n    a8: [*a7]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a0: &a0 [[[[[[[[1]]]]]]]]\n    a1: &a1 [[[[[[[[*a0]]]]]]]]\n    a2: &a2 [[[[[[[[*a1]]]]]]]]\n    a3: &a3 [[[[[[[[*a2]]]]]]]]\n    a4: &a4 [[[[[[[[*a3]]]]]]]]\n    a5: &a5 [[[[[[[[*a4]]]]]]]]\n    a6: &a6 [[[[[[[[*a5]]]]]]]]\n    a7: [[[[[*a6]]]]]\n---\n",
+    "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]]\n---\n"
   ],
   "repeated_key": [
     "---\nid: k:a\nuid: u\nkind: k\ntitle: T\ntitle: T\n---\n",
@@ -267,6 +276,23 @@
       "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: \"\\\\\\\n    \n      b\"\n---\n",
       "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? \"a\\\n    \n      b\"\n---\n",
       "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: \"a\\\r\n    \r\n      b\"\r\n---\r\n"
+    ],
+    "nested more than 64": [
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: {a: 1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: 1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [? : ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x:\n    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a:\n      a:\n        a:\n          a:\n            a:\n              a:\n                a:\n                  a:\n                    a:\n                      a:\n                        a:\n                          a:\n                            a:\n                              a:\n                                a:\n                                  a:\n                                    a:\n                                      a:\n                                        a:\n                                          a:\n                                            a:\n                                              a:\n                                                a:\n                                                  a:\n                                                    a:\n                                                      a:\n                                                        a:\n                                                          a:\n                                                            a:\n                                                              a:\n                                                                a:\n                                                                  a:\n                                                                    a:\n                                                                      a:\n                                                                        a:\n                                                                          a:\n                                                                            a:\n                                                                              a:\n                                                                                a:\n                                                                                  a:\n                                                                                    a:\n                                                                                      a:\n                                                                                        a:\n                                                                                          a:\n                                                                                            a:\n                                                                                              a:\n                                                                                                a:\n                                                                                                  a:\n                                                                                                    a:\n                                                                                                      a:\n                                                                                                        a:\n                                                                                                          a:\n                                                                                                            a:\n                                                                                                              a:\n                                                                                                                a:\n                                                                                                                  a:\n                                                                                                                    a:\n                                                                                                                      a:\n                                                                                                                        a:\n                                                                                                                          a:\n                                                                                                                            a:\n                                                                                                                              a:\n                                                                                                                                a: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a:\n    - k:\n      - k:\n        - k:\n          - k:\n            - k:\n              - k:\n                - k:\n                  - k:\n                    - k:\n                      - k:\n                        - k:\n                          - k:\n                            - k:\n                              - k:\n                                - k:\n                                  - k:\n                                    - k:\n                                      - k:\n                                        - k:\n                                          - k:\n                                            - k:\n                                              - k:\n                                                - k:\n                                                  - k:\n                                                    - k:\n                                                      - k:\n                                                        - k:\n                                                          - k:\n                                                            - k:\n                                                              - k:\n                                                                - k: 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n    : 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: 1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n    : 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    ? [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [a: [? : ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n    : 1\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a0: &a0 [[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]\n    a1: &a1 [[[[[[[[[[[[[[[*a0]]]]]]]]]]]]]]]\n    a2: &a2 [[[[[[[[[[[[[[[*a1]]]]]]]]]]]]]]]\n    a3: [[[[[[[[[[[[[[[[[*a2]]]]]]]]]]]]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    a0: &a0 [[[[[[[[1]]]]]]]]\n    a1: &a1 [[[[[[[[*a0]]]]]]]]\n    a2: &a2 [[[[[[[[*a1]]]]]]]]\n    a3: &a3 [[[[[[[[*a2]]]]]]]]\n    a4: &a4 [[[[[[[[*a3]]]]]]]]\n    a5: &a5 [[[[[[[[*a4]]]]]]]]\n    a6: &a6 [[[[[[[[*a5]]]]]]]]\n    a7: [[[[[[*a6]]]]]]\n---\n",
+      "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nx: &a [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\nfacets:\n  f:\n    y: *a\n---\n",
+      "---\r\nid: k:a\r\nuid: u\r\nkind: k\r\ntitle: T\r\nfacets:\r\n  f:\r\n    x: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\r\n---\r\n"
     ]
   },
   "values": [
@@ -599,6 +625,134 @@
         "x": "ab",
         "y": "a\\\nb",
         "z": "a\n  b"
+      }
+    },
+    {
+      "text": "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    x: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n---\n",
+      "f": {
+        "x": [
+          [
+            [
+              [
+                [
+                  [
+                    [
+                      [
+                        [
+                          [
+                            [
+                              [
+                                [
+                                  [
+                                    [
+                                      [
+                                        [
+                                          [
+                                            [
+                                              [
+                                                [
+                                                  [
+                                                    [
+                                                      [
+                                                        [
+                                                          [
+                                                            [
+                                                              [
+                                                                [
+                                                                  [
+                                                                    [
+                                                                      [
+                                                                        [
+                                                                          [
+                                                                            [
+                                                                              [
+                                                                                [
+                                                                                  [
+                                                                                    [
+                                                                                      [
+                                                                                        [
+                                                                                          [
+                                                                                            [
+                                                                                              [
+                                                                                                [
+                                                                                                  [
+                                                                                                    [
+                                                                                                      [
+                                                                                                        [
+                                                                                                          [
+                                                                                                            [
+                                                                                                              [
+                                                                                                                [
+                                                                                                                  [
+                                                                                                                    [
+                                                                                                                      [
+                                                                                                                        [
+                                                                                                                          [
+                                                                                                                            [
+                                                                                                                              [
+                                                                                                                                [
+                                                                                                                                  1
+                                                                                                                                ]
+                                                                                                                              ]
+                                                                                                                            ]
+                                                                                                                          ]
+                                                                                                                        ]
+                                                                                                                      ]
+                                                                                                                    ]
+                                                                                                                  ]
+                                                                                                                ]
+                                                                                                              ]
+                                                                                                            ]
+                                                                                                          ]
+                                                                                                        ]
+                                                                                                      ]
+                                                                                                    ]
+                                                                                                  ]
+                                                                                                ]
+                                                                                              ]
+                                                                                            ]
+                                                                                          ]
+                                                                                        ]
+                                                                                      ]
+                                                                                    ]
+                                                                                  ]
+                                                                                ]
+                                                                              ]
+                                                                            ]
+                                                                          ]
+                                                                        ]
+                                                                      ]
+                                                                    ]
+                                                                  ]
+                                                                ]
+                                                              ]
+                                                            ]
+                                                          ]
+                                                        ]
+                                                      ]
+                                                    ]
+                                                  ]
+                                                ]
+                                              ]
+                                            ]
+                                          ]
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
       }
     }
   ]

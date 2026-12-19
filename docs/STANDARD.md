@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 5.0 of the portable `nodes`
+Type: standard; document types 1. This is version 6.0 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -283,11 +283,15 @@ preserved verbatim). Top-level fields:
   - *Flow collections.* A plain scalar beginning with `:` or `?` inside one is malformed.
   - *Block scalars.* One whose header gives an indentation digit does not end in a line
     of spaces.
+  - *Nesting.* Collections (mappings and sequences) nest at most 64 levels deep, counting
+    the top-level frontmatter collection, both as written (keys and values alike) and
+    after aliases are resolved.
 - **Writers emit what both languages read.** They MUST quote every string whose plain
   spelling either schema resolves to something else, or that is a date or timestamp, and
   escape in double quotes every character the rule above refuses raw. A number is written
   in a form listed above (`1.0e-7`, never `1e-7`). A value no form represents is refused
-  with `ValidationError`: a surrogate, an integer beyond ±(2^53 − 1), a date object, or
+  with `ValidationError`: a surrogate, an integer beyond ±(2^53 − 1), a collection nested
+  past 64 levels, a date object, or
   any other value that is not a string, number, boolean, null, list or string-keyed
   mapping.
 
@@ -563,8 +567,8 @@ The cross-language ranking contract is the 6-decimal, round-half-up score key
   re-derives on open. A snapshot at an earlier schema version is discarded and the
   corpus rebuilds cold; schema versions are per language. A change that makes the parse
   floor refuse documents it accepted changes them too, since an unchanged file is never
-  read again under the same version: the 2.0 parse floor did, and so did 4.0's key rules
-  and 5.0's YAML subset (§4.2).
+  read again under the same version: the 2.0 parse floor did, and so did 4.0's key rules,
+  5.0's YAML subset and 6.0's nesting limit (§4.2).
 
 ## 11. Conformance fixtures
 
@@ -650,8 +654,6 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   key. Where both read a document, they read the
   same values. The differential fuzzing behind this list samples the syntax; it does not
   prove the list complete.
-- Nesting tens of thousands of levels deep crashes Python's libyaml composer instead of
-  raising `ValidationError`.
 - No coordination (§7): `DefaultExecutor` serializes nothing, so a deployment using it
   supplies the single writer; a durable executor owns serialization.
 - Graph queries are one-hop and corpus-local (§7); joining corpora, and any traversal
@@ -739,3 +741,10 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   width it folded the latter so that both readers read another value), Python quotes
   strings such as `1e3` and `08`, and both escape the refused characters and refuse a
   value neither reads back. Both per-language snapshot schema versions advance (§10).
+- **6.0 — 2026-12-18:** major because the parse floor now refuses documents a 5.0 kernel
+  read (§4.2, `frontmatter.malformed.json`): collections (mappings and sequences) nested
+  more than 64 levels deep, counting the top-level frontmatter collection, both as
+  written and after aliases are resolved, refused with `ValidationError` before composing
+  (retiring §13's libyaml composer-crash limitation), and refused on write when a node's
+  frontmatter would exceed that depth. Both per-language snapshot schema versions advance
+  (§10).

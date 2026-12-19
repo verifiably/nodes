@@ -26,7 +26,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("snapshot I/O foundations", () => {
   it("exposes the schema version and language", () => {
-    expect(SNAPSHOT_SCHEMA_VERSION).toBe(4);
+    expect(SNAPSHOT_SCHEMA_VERSION).toBe(5);
     expect(SNAPSHOT_LANG).toBe("ts");
   });
 

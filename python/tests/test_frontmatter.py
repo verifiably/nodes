@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -212,6 +213,96 @@ def test_writing_a_surrogate_is_a_validation_error(node):
 def test_writing_a_value_the_reader_refuses_is_a_validation_error(value):
     with pytest.raises(ValidationError, match="cannot be written"):
         node_to_markdown(Node(id="k:a", uid="u", kind="k", title="T", facets={"f": {"x": [value]}}))
+
+
+def _nested_lists(levels: int) -> object:
+    value: object = 1
+    for _ in range(levels):
+        value = [value]
+    return value
+
+
+def _nested_dicts(levels: int) -> dict[str, object]:
+    value: object = 1
+    for _ in range(levels):
+        value = {"a": value}
+    assert isinstance(value, dict)
+    return value
+
+
+@pytest.mark.parametrize(
+    ("label", "payload"),
+    [
+        ("closed-flow-seq-30k", f"x: {'[' * 30_000}1{']' * 30_000}"),
+        ("tagged-and-flow-seq-30k", f"y: !!str a\n    x: {'[' * 30_000}1{']' * 30_000}"),
+        ("unclosed-flow-seq-30k", f"x: {'[' * 30_000}"),
+        ("flow-pair-15k", f"x: {'[a: ' * 15_000}1{']' * 15_000}"),
+        ("block-seq-5k", f"x:\n    {'- ' * 5_000}1"),
+        ("block-seq-3k-before-dedent", f"x:\n    {'- ' * 3_000}1\ntitle2: T2"),
+        ("explicit-key-5k-before-dedent", f"x:\n    {'? ' * 5_000}1\ntitle2: T2"),
+        (
+            "block-map-3k-before-dedent",
+            "\n".join(("" if i == 0 else "    " + "  " * i) + "m:" for i in range(3_000)) + " 1\ntitle2: T2",
+        ),
+    ],
+    ids=lambda v: v if len(v) < 32 else "payload",
+)
+def test_deep_input_is_refused_before_composing(label, payload):
+    doc = f"---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n    {payload}\n---\n"
+    with pytest.raises(ValidationError, match="nested more than 64"):
+        node_from_markdown(doc)
+
+
+def test_writer_accepts_64_nested_collections_and_refuses_65():
+    ok = Node(
+        id="k:a",
+        uid="u",
+        kind="k",
+        title="T",
+        facets={"f": {"x": _nested_lists(61)}},
+        relations=[Relation(source="k:a", predicate="p", target="k:b", attrs=_nested_dicts(61))],
+    )
+    reparsed = node_from_markdown(node_to_markdown(ok))
+    assert reparsed.facets == ok.facets
+    assert reparsed.relations == ok.relations
+
+    with pytest.raises(ValidationError, match=r"cannot be written.*nested more than 64"):
+        node_to_markdown(Node(id="k:a", uid="u", kind="k", title="T", facets={"f": {"x": _nested_lists(62)}}))
+    with pytest.raises(ValidationError, match=r"cannot be written.*nested more than 64"):
+        node_to_markdown(
+            Node(
+                id="k:a",
+                uid="u",
+                kind="k",
+                title="T",
+                relations=[Relation(source="k:a", predicate="p", target="k:b", attrs=_nested_dicts(62))],
+            )
+        )
+
+
+def test_shared_reference_chain_and_diamond_aliases_respect_64_level_limit():
+    shared: object = [1]
+    facet: dict[str, object] = {"a0": shared}
+    for i in range(1, 8):
+        shared = [shared]
+        facet[f"a{i}"] = shared
+    node = Node(id="k:a", uid="u", kind="k", title="T", facets={"f": facet})
+    assert node_from_markdown(node_to_markdown(node)).facets == node.facets
+
+    diamond_lines = ["    a0: &a0 [1, 1]"] + [f"    a{i}: &a{i} [*a{i - 1}, *a{i - 1}]" for i in range(1, 22)]
+    diamond_ok = "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n" + "\n".join(diamond_lines) + "\n---\n"
+    start = time.perf_counter()
+    parsed = node_from_markdown(diamond_ok)
+    assert time.perf_counter() - start < 0.2
+    assert len(parsed.facets["f"]["a21"]) == 2
+
+    diamond_65 = (
+        "---\nid: k:a\nuid: u\nkind: k\ntitle: T\nfacets:\n  f:\n"
+        + "\n".join(diamond_lines)
+        + f"\n    deep: {'[' * 40}*a21{']' * 40}\n---\n"
+    )
+    with pytest.raises(ValidationError, match="nested more than 64"):
+        node_from_markdown(diamond_65)
 
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"

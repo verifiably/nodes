@@ -31,7 +31,7 @@ __all__ = [
     "write_snapshot",
 ]
 
-SNAPSHOT_SCHEMA_VERSION = 5
+SNAPSHOT_SCHEMA_VERSION = 6
 SNAPSHOT_LANG = "py"
 SNAPSHOT_REL_PATH = f"{RESERVED_NAMESPACE}/snapshot.py.json"
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")

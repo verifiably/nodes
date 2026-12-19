@@ -319,3 +319,20 @@ def test_a_current_snapshot_trusts_unchanged_bytes_without_decoding(tmp_path):
     used to admit must advance SNAPSHOT_SCHEMA_VERSION for the refusal to reach them."""
     _repeat_a_key(tmp_path, SNAPSHOT_SCHEMA_VERSION)
     assert sorted(h.id for h in Corpus(tmp_path).search("gamma")) == ["topic:a", "topic:b"]
+
+
+def test_a_v5_snapshot_caching_a_65_deep_document_is_discarded_and_refused(tmp_path):
+    c = _seed(tmp_path)
+    c.flush_index()
+    path = c.store.path_for("topic:a")
+    deep = path.read_text(encoding="utf-8").replace(
+        "---\n", f"---\nfacets:\n  f:\n    x: {'[' * 62}1{']' * 62}\n", 1
+    )
+    path.write_text(deep, encoding="utf-8")
+    doc = json.loads(snapshot_path(tmp_path).read_text(encoding="utf-8"))
+    doc["version"] = 5
+    row = next(row for row in doc["manifest"] if row["path"] == "topic/a.md")
+    row["sha256"] = hash_bytes(path.read_bytes())
+    snapshot_path(tmp_path).write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValidationError, match="nested more than 64"):
+        Corpus(tmp_path)

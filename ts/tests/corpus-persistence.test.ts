@@ -163,3 +163,21 @@ it("trusts unchanged bytes under a current snapshot without decoding them", () =
       .sort(),
   ).toEqual(["topic:a", "topic:b"]);
 });
+
+it("discards a v4 snapshot caching a 65-deep document and refuses it", () => {
+  const c = seed();
+  c.flushIndex();
+  const path = c.store.pathFor("topic:a");
+  const deep = readFileSync(path, "utf-8").replace(
+    "---\n",
+    `---\nfacets:\n  f:\n    x: ${"[".repeat(62)}1${"]".repeat(62)}\n`,
+  );
+  writeFileSync(path, deep, "utf-8");
+  const doc = JSON.parse(readFileSync(snapshotPath(root), "utf-8"));
+  doc.version = 4;
+  const row = doc.manifest.find((r: { path: string }) => r.path === "topic/a.md");
+  row.sha256 = hashBytes(readFileSync(path));
+  writeFileSync(snapshotPath(root), JSON.stringify(doc), "utf-8");
+  expect(() => new Corpus(root)).toThrow(ValidationError);
+  expect(() => new Corpus(root)).toThrow(/nested more than 64/);
+});
