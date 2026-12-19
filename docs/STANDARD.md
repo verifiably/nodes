@@ -1,6 +1,6 @@
 # The nodes Standard
 
-Type: standard; document types 1. This is version 6.0 of the portable `nodes`
+Type: standard; document types 1. This is version 6.1 of the portable `nodes`
 standard, a living standard for the Python (`python/src/nodes/`) and TypeScript
 (`ts/src/`) implementations in this repository. It covers the data model, identity,
 the on-disk format, structural shapes, validation, corpus semantics and checking,
@@ -288,7 +288,9 @@ preserved verbatim). Top-level fields:
     after aliases are resolved.
 - **Writers emit what both languages read.** They MUST quote every string whose plain
   spelling either schema resolves to something else, or that is a date or timestamp, and
-  escape in double quotes every character the rule above refuses raw. A number is written
+  escape in double quotes every character the rule above refuses raw, measuring the
+  escaped text before choosing between an implicit `key:` and an explicit `? key` so no
+  emitted implicit key exceeds 1024 characters. A number is written
   in a form listed above (`1.0e-7`, never `1e-7`). A value no form represents is refused
   with `ValidationError`: a surrogate, an integer beyond ±(2^53 − 1), a collection nested
   past 64 levels, a date object, or
@@ -620,7 +622,7 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
 | `damaged-corpus/`, `damaged.oracle.json` | collecting-mode findings, accepted members and strict's refusal over one committed damaged tree (parse, placement, uid and id collisions, and a dangling ref into an excluded member), plus single-fault subsets pinning each strict error |
 | `frontmatter.malformed.json` | the parse floor: texts both kernels refuse and texts both accept, with the texts refused for a repeated key, the merge key or a YAML-subset rule listed by reason so each reader's reason is checked, and `values`, texts with the facet value both read |
 | `frontmatter.last-value.json`, `frontmatter.last-value.py-emit.json`, `frontmatter.last-value.ts-emit.json` | the value ending the frontmatter (trailing Unicode whitespace, trailing line breaks), as the last facet value and as a title-last node's title: each language re-emits (regenerate-and-diff), reads its own output back and parses the other's |
-| `frontmatter.ambiguous-scalars.json`, `frontmatter.ambiguous-scalars.ts-emit.md` | YAML-ambiguous string keys and values, including a date-shaped release: TypeScript re-emits the fixture and both readers recover the fixture's types and values |
+| `frontmatter.ambiguous-scalars.json`, `frontmatter.ambiguous-scalars.py-emit.md`, `frontmatter.ambiguous-scalars.ts-emit.md` | YAML-ambiguous string keys and values, including a date-shaped release and escaped mapping keys past the 1024-character implicit-key limit: each language re-emits its fixture and both readers recover the fixture's types and values from both emissions |
 | `search.tokenizer.json` | tokenizer freeze |
 | `search-corpus/`, `search.oracle.json` | BM25F ranked ids + 6-dp scores |
 | `similarity-corpus/`, `similarity.vectors.json`, `similarity.oracle.json` | similarity ranking over frozen vectors (model embeddings are not portable) |
@@ -748,3 +750,9 @@ fingerprint nor the path-keyed snapshot manifest (§10) may be extended toward t
   (retiring §13's libyaml composer-crash limitation), and refused on write when a node's
   frontmatter would exceed that depth. Both per-language snapshot schema versions advance
   (§10).
+- **6.1 — 2026-12-18:** minor: both writers now measure escaped double-quoted mapping
+  keys against the 1024-character implicit-key limit before choosing between `key:` and
+  `? key` (§4.2), fixing unreadable implicit keys when `DEL`, C1, line-separator or
+  noncharacter escapes in TypeScript or astral `\U` escapes in Python pushed an emitted
+  key past 1024 characters. Extends the `frontmatter.ambiguous-scalars` fixtures with
+  both languages' emissions (§11.2). No parse-floor or snapshot-schema change.

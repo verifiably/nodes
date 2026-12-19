@@ -316,6 +316,57 @@ def test_python_reads_ambiguous_scalars_and_keys_typescript_wrote():
     assert parsed.facets == facets
 
 
+def test_preserves_committed_python_emission_of_ambiguous_scalars_and_keys():
+    facets = json.loads((FIXTURES / "frontmatter.ambiguous-scalars.json").read_text(encoding="utf-8"))
+    node = Node(id="topic:t", uid="u1", kind="topic", title="yes", facets=facets)
+    emitted = node_to_markdown(node)
+    assert emitted == (FIXTURES / "frontmatter.ambiguous-scalars.py-emit.md").read_text(encoding="utf-8")
+    parsed = node_from_markdown(emitted)
+    assert parsed.title == "yes"
+    assert parsed.facets == facets
+
+
+@pytest.mark.parametrize(
+    ("label", "key", "explicit"),
+    [
+        ("exact-1024-nul", "\U0001f600" * 101 + "aaaaaaaaaa\x00", False),
+        ("exact-1025-nul", "\U0001f600" * 101 + "aaaaaaaaaaa\x00", True),
+        ("exact-1024-implicit", "\U0001f600" * 101 + "aaaaaaaa\x7f", False),
+        ("exact-1025-explicit", "\U0001f600" * 101 + "aaaaaaaaa\x7f", True),
+        ("exact-1024-fffe", "\U0001f600" * 101 + "aaaaaa\ufffe", False),
+        ("exact-1025-fffe", "\U0001f600" * 101 + "aaaaaaa\ufffe", True),
+        ("103-astral-del", "\U0001f600" * 103 + "\x7f", True),
+        ("103-astral-c1", "\U0001f600" * 103 + "\x86", True),
+        ("103-astral-ls", "\U0001f600" * 103 + "\u2028", True),
+        ("102-astral-fffe", "\U0001f600" * 102 + "\ufffe", True),
+        ("103-u10ffff", "\U0010ffff" * 103, True),
+        ("103-astral-bom", "\U0001f600" * 103 + "\ufeff", True),
+        ("180-del", "\x7f" * 180, True),
+        ("1010a-ls-8b", "a" * 1010 + "\u2028" + "b" * 8, True),
+    ],
+    ids=lambda v: v if isinstance(v, str) and len(v) < 32 else "case",
+)
+def test_long_escaped_mapping_keys_round_trip_across_every_key_position(label, key, explicit):
+    node = Node(
+        id="k:a",
+        uid="u\x7f1",
+        kind="k",
+        title="T\u20281",
+        relations=[Relation(source="k:a", predicate="p", target="k:b", attrs={key: "attr"})],
+        facets={
+            key: {"nested": "facet-name"},
+            "f": {key: "map-key", "items": [{key: "seq-map-key"}]},
+        },
+    )
+    text = node_to_markdown(node)
+    back = node_from_markdown(text)
+    assert back.uid == node.uid
+    assert back.title == node.title
+    assert back.relations == node.relations
+    assert back.facets == node.facets
+    assert ("\n    ? " in text) is explicit
+
+
 LAST_VALUES = json.loads((FIXTURES / "frontmatter.last-value.json").read_text(encoding="utf-8"))["values"]
 
 

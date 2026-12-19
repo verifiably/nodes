@@ -10,7 +10,7 @@ from pydantic import ValidationError as PydanticValidationError
 # libyaml is the parse floor's scanner (STANDARD §4.2): a PyYAML built without it fails
 # here, at import, not on the first parse.
 from yaml import CSafeLoader
-from yaml.events import CollectionEndEvent, CollectionStartEvent
+from yaml.events import CollectionEndEvent, CollectionStartEvent, ScalarEvent
 from yaml.nodes import MappingNode, ScalarNode
 from yaml.nodes import Node as Node_
 from yaml.tokens import (
@@ -69,6 +69,7 @@ _YAML_12_NUMBER = re.compile(r"0o[0-7]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:
 _YAML_12_TAG = "tag:verifiably,2026:yaml-1.2-number"
 _MAX_INTEGER = 2**53 - 1
 _MAX_NESTING_DEPTH = 64
+_MAX_SIMPLE_KEY_LEN = 1024
 _TOO_DEEP = f"collections are nested more than {_MAX_NESTING_DEPTH} levels deep"
 
 
@@ -117,6 +118,35 @@ class _PortableDumper(yaml.SafeDumper):
     def represent_portable_str(self, data: str) -> ScalarNode:
         # PyYAML would write a raw NEL, LS or PS inside single quotes.
         return self.represent_scalar(f"{_YAML_TAG}str", data, style='"' if _CONTROL.search(data) else None)
+
+    def check_simple_key(self) -> bool:
+        if not super().check_simple_key():
+            return False
+        if isinstance(self.event, ScalarEvent) and self.choose_scalar_style() == '"':
+            assert self.analysis is not None
+            return self._double_quoted_width(self.analysis.scalar) <= _MAX_SIMPLE_KEY_LEN
+        return True
+
+    def _double_quoted_width(self, text: str) -> int:
+        # Mirror `Emitter.write_double_quoted(..., split=False)` so astral `\UXXXXXXXX`
+        # escapes on <128-char keys cannot push an implicit key past 1024 characters.
+        width = 2
+        for ch in text:
+            if ch in '"\\\x85\u2028\u2029\ufeff' or not (
+                "\x20" <= ch <= "\x7e"
+                or (self.allow_unicode and ("\xa0" <= ch <= "\ud7ff" or "\ue000" <= ch <= "\ufffd"))
+            ):
+                if ch in self.ESCAPE_REPLACEMENTS:
+                    width += 2
+                elif ch <= "\xff":
+                    width += 4
+                elif ch <= "\uffff":
+                    width += 6
+                else:
+                    width += 10
+            else:
+                width += 1
+        return width
 
 
 _PortableDumper.add_representer(str, _PortableDumper.represent_portable_str)

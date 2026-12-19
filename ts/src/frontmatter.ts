@@ -88,6 +88,7 @@ function plain(
 // Raw characters the two languages' parsers read differently (STANDARD §4.2). Both
 // writers escape them in a double-quoted string.
 const CONTROL = /[\u2028\u2029\uFFFE\uFFFF]|(?![\t\n\r])\p{Cc}/u;
+const CONTROL_GLOBAL = new RegExp(CONTROL, "gu");
 
 /** No surrogate code point reaches a frontmatter string (STANDARD §4.2), as libyaml
  * refuses on the Python side. Under the `u` flag a well-formed pair is one astral code
@@ -353,6 +354,22 @@ const EXPONENT_NUMBER: ScalarTag = {
   stringify: ({ value }) => (value as number).toExponential().replace(/^(-?\d)e/, "$1.0e"),
 };
 
+/** Strings holding characters a reader refuses raw (STANDARD §4.2), escaped inside the
+ * scalar stringifier so `yaml` measures the final text against the 1024-character limit
+ * on implicit mapping keys before choosing `key:` vs `? key`. */
+const CONTROL_STRING: ScalarTag = {
+  identify: (value) => typeof value === "string" && CONTROL.test(value),
+  default: true,
+  tag: "tag:yaml.org,2002:str",
+  test: /(?!)/,
+  resolve: String,
+  stringify: ({ value }) =>
+    JSON.stringify(value as string).replace(
+      CONTROL_GLOBAL,
+      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    ),
+};
+
 /** Whether a double-quoted scalar's source holds a `\u` or `\U` escape naming a
  * surrogate, alone or as half of a pair `yaml` would otherwise join. */
 function escapesSurrogate(raw: string): boolean {
@@ -588,16 +605,15 @@ export function nodeToMarkdown(node: Node): string {
   const doc = new Document(fm, {
     sortMapEntries: false,
     compat: "yaml-1.1",
-    customTags: (tags) => [EXPONENT_NUMBER, ...tags],
+    customTags: (tags) => [EXPONENT_NUMBER, CONTROL_STRING, ...tags],
   });
   visit(doc, {
     Scalar(_, node) {
       const value = node.value;
-      // Escape what a reader refuses raw, and quote PyYAML's implicit tags missed by compat.
+      // Quote block forms readers refuse or alter, and PyYAML's implicit tags missed by compat.
       if (
         typeof value === "string" &&
-        (CONTROL.test(value) ||
-          TAB_LEADING_LINE.test(value) ||
+        (TAB_LEADING_LINE.test(value) ||
           SPACE_ONLY_LINE.test(value) ||
           SPACE_LED_LINES.test(value) ||
           value === "=" ||
@@ -615,9 +631,6 @@ export function nodeToMarkdown(node: Node): string {
   // a one-space line into a backslash and can split a surrogate pair.
   // toString ends the mapping with one newline, which the closing rule reuses; any wider
   // strip would reach into the last value (a trailing U+00A0 or U+3000).
-  const yamlText = doc
-    .toString({ doubleQuotedAsJSON: true })
-    // JSON leaves DEL, C1, LS, PS and the noncharacters raw; each stands in double quotes.
-    .replace(new RegExp(CONTROL, "gu"), (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  const yamlText = doc.toString({ doubleQuotedAsJSON: true });
   return `---\n${yamlText}---\n${node.body}`;
 }

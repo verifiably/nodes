@@ -285,6 +285,44 @@ it("preserves the committed emission of YAML-ambiguous strings and mapping keys"
   const parsed = nodeFromMarkdown(emitted);
   expect(parsed.title).toBe("yes");
   expect(parsed.facets).toEqual(facets);
+  const fromPython = nodeFromMarkdown(readFileSync(`${FIXTURES}frontmatter.ambiguous-scalars.py-emit.md`, "utf-8"));
+  expect(fromPython.title).toBe("yes");
+  expect(fromPython.facets).toEqual(facets);
+});
+
+it.each([
+  ["exact-1024-implicit", `${"a".repeat(1016)}\u2028`, false],
+  ["exact-1025-explicit", `${"a".repeat(1017)}\u2028`, true],
+  ["180-del", "\x7f".repeat(180), true],
+  ["1010a-ls-8b", `${"a".repeat(1010)}\u2028${"b".repeat(8)}`, true],
+  ["1000a-5nel", `${"a".repeat(1000)}\u0085\u0085\u0085\u0085\u0085`, true],
+  ["1017a-ps", `${"a".repeat(1017)}\u2029`, true],
+  ["1017a-fffe", `${"a".repeat(1017)}\ufffe`, true],
+  ["1017a-ffff", `${"a".repeat(1017)}\uffff`, true],
+  ["1017a-nul", `${"a".repeat(1017)}\x00`, true],
+  ["512-both-quotes", `'${'"'.repeat(512)}`, true],
+  ["1020a-ls-nl", `${"a".repeat(1015)}\u2028\n`, true],
+])("writes and reads back long escaped mapping key %s across every key position", (_, key, explicit) => {
+  const node = makeNode({
+    id: "k:a",
+    uid: "u\x7f1",
+    kind: "k",
+    title: "T\u20281",
+    relations: [
+      { source: "k:a", predicate: "p", target: "k:b", directed: true, weight: null, attrs: { [key]: "attr" } },
+    ],
+    facets: {
+      [key]: { nested: "facet-name" },
+      f: { [key]: "map-key", items: [{ [key]: "seq-map-key" }] },
+    },
+  });
+  const text = nodeToMarkdown(node);
+  const back = nodeFromMarkdown(text);
+  expect(back.uid).toBe(node.uid);
+  expect(back.title).toBe(node.title);
+  expect(back.relations).toEqual(node.relations);
+  expect(back.facets).toEqual(node.facets);
+  expect(text.includes("\n    ? ")).toBe(explicit);
 });
 
 const LAST_VALUES = (readFixture("frontmatter.last-value.json") as { values: string[] }).values;
